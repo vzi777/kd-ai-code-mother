@@ -1,15 +1,18 @@
 package com.kd.aicodemother;
 
+import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 
 @SpringBootApplication
 @EnableAspectJAutoProxy(exposeProxy = true)
+@MapperScan("com.kd.aicodemother.mapper")
 public class KdAiCodeMotherApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(KdAiCodeMotherApplication.class, args);
+        System.out.println("项目启动成功，swagger文档地址：http://localhost:8123/api/doc.html");
     }
 
 }
