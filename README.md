@@ -30,4 +30,8 @@ langchain4j:
 
 
 ## 保存文件使用门面模式
-![img.png](https://pic.code-nav.cn/course_picture/1608440217629360130/ORVEUdvaktYXhFT6.webp)
+![img1](https://pic.code-nav.cn/course_picture/1608440217629360130/ORVEUdvaktYXhFT6.webp)
+
+
+## 优化代码
+![img2](https://pic.code-nav.cn/course_picture/1608440217629360130/S2CK2YavtvFzhDRH.webp)
