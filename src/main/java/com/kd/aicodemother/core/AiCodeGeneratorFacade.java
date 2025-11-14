@@ -1,6 +1,7 @@
 package com.kd.aicodemother.core;
 
 import com.kd.aicodemother.ai.AiCodeGeneratorService;
+import com.kd.aicodemother.ai.AiCodeGeneratorServiceFactory;
 import com.kd.aicodemother.ai.model.HtmlCodeResult;
 import com.kd.aicodemother.ai.model.MultiFileCodeResult;
 import com.kd.aicodemother.core.parser.CodeParserExecutor;
@@ -25,10 +26,7 @@ import java.io.File;
 public class AiCodeGeneratorFacade {
 
     @Resource
-    private AiCodeGeneratorService aiCodeGeneratorService;
-
-    @Resource
-    private AiCodeGeneratorService aiCodeGeneratorServiceStream;
+    private AiCodeGeneratorServiceFactory aiCodeGeneratorServiceFactory;
 
     /**
      * 统一入口：根据类型生成并保存代码
@@ -41,6 +39,11 @@ public class AiCodeGeneratorFacade {
         if (codeGenTypeEnum == null) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "生成类型为空");
         }
+        if (appId == null || appId < 0) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "appId 为空或无效");
+        }
+        // 根据 appId 获取对应的 AI 服务实例
+        AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(appId);
         return switch (codeGenTypeEnum) {
             case HTML -> {
                 HtmlCodeResult result = aiCodeGeneratorService.generateHtmlCode(userMessage);
@@ -67,13 +70,18 @@ public class AiCodeGeneratorFacade {
         if (codeGenTypeEnum == null) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "生成类型为空");
         }
+        if (appId == null || appId < 0) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "appId 为空或无效");
+        }
+        // 根据 appId 获取对应的 AI 服务实例
+        AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(appId);
         return switch (codeGenTypeEnum) {
             case HTML -> {
-                Flux<String> codeStream = aiCodeGeneratorServiceStream.generateHtmlCodeStream(userMessage);
+                Flux<String> codeStream = aiCodeGeneratorService.generateHtmlCodeStream(userMessage);
                 yield processCodeStream(codeStream, codeGenTypeEnum, appId);
             }
             case MULTI_FILE -> {
-                Flux<String> codeStream = aiCodeGeneratorServiceStream.generateMultiFileCodeStream(userMessage);
+                Flux<String> codeStream = aiCodeGeneratorService.generateMultiFileCodeStream(userMessage);
                 yield processCodeStream(codeStream, codeGenTypeEnum, appId);
             }
             default -> {
