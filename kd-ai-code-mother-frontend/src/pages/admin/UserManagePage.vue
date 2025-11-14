@@ -153,4 +153,10 @@ const doDelete = async (id: number) => {
   </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+#userManagePage {
+  padding: 24px;
+  background: white;
+  margin-top: 16px;
+}
+</style>

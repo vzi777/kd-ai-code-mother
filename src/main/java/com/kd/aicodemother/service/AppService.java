@@ -1,0 +1,57 @@
+package com.kd.aicodemother.service;
+
+import com.kd.aicodemother.model.dto.app.AppQueryRequest;
+import com.kd.aicodemother.model.entity.User;
+import com.kd.aicodemother.model.vo.AppVO;
+import com.mybatisflex.core.query.QueryWrapper;
+import com.mybatisflex.core.service.IService;
+import com.kd.aicodemother.model.entity.App;
+import reactor.core.publisher.Flux;
+
+import java.util.List;
+
+/**
+ *  应用服务层
+ *
+ * @author kd
+ */
+public interface AppService extends IService<App> {
+
+    /**
+     * 将应用对象转为VO
+     * @param app
+     * @return
+     */
+    AppVO getAppVO(App app);
+
+    /**
+     * 构造查询包装器
+     * @param appQueryRequest
+     * @return
+     */
+    QueryWrapper getQueryWrapper(AppQueryRequest appQueryRequest);
+
+    /**
+     * 给应用集合关联用户信息
+     * @param appList
+     * @return
+     */
+    List<AppVO> getAppVOList(List<App> appList);
+
+    /**
+     * 聊天生成代码
+     * @param appId 应用ID
+     * @param message 用户消息
+     * @param loginUser 当前登录用户
+     * @return 流式输出
+     */
+    Flux<String> chatToGenCode(Long appId, String message, User loginUser);
+
+    /**
+     * 部署应用
+     * @param appId 应用ID
+     * @param loginUser 当前登录用户
+     * @return 应用访问路径
+     */
+    String deployApp(Long appId, User loginUser);
+}

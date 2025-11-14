@@ -52,9 +52,8 @@ import { computed, h, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { type MenuProps, message } from 'ant-design-vue'
 import { useLoginUserStore } from '@/stores/loginUser.ts'
-import { LogoutOutlined } from '@ant-design/icons-vue'
+import { LogoutOutlined, HomeOutlined } from '@ant-design/icons-vue'
 import { userLogout } from '@/api/userController.ts'
-import { HomeOutlined } from '@ant-design/icons-vue'
 import checkAccess from '@/access/checkAccess.ts'
 
 const loginUserStore = useLoginUserStore()
@@ -81,9 +80,9 @@ let originItems = [
     title: '用户管理',
   },
   {
-    key: 'others',
-    label: h('a', { href: 'https://www.codefather.cn', target: '_blank' }, '编程导航'),
-    title: '编程导航',
+    key: '/admin/appManage',
+    label: '应用管理',
+    title: '应用管理',
   },
 ]
 

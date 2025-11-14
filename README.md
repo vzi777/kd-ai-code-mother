@@ -35,3 +35,7 @@ langchain4j:
 
 ## 优化代码
 ![img2](https://pic.code-nav.cn/course_picture/1608440217629360130/S2CK2YavtvFzhDRH.webp)
+
+
+## 应用部署方案
+![img3](https://pic.code-nav.cn/course_picture/1608440217629360130/qgMiswQNzqe9LQNk.webp)
