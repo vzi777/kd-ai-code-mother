@@ -140,7 +140,7 @@ const doLogout = async () => {
 <style scoped>
 .header {
   background: #fff;
-  padding: 0 24px;
+  padding: 0 250px;
 }
 
 .header-left {

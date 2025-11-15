@@ -3,6 +3,11 @@
     <!-- 顶部栏 -->
     <div class="header-bar">
       <div class="header-left">
+        <a-button type="link" @click="goBack">
+          <template #icon>
+            <ArrowLeftOutlined />
+          </template>
+        </a-button>
         <h1 class="app-name">{{ appInfo?.appName || '网站生成器' }}</h1>
       </div>
       <div class="header-right">
@@ -147,6 +152,7 @@
 import { ref, onMounted, nextTick, onUnmounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
+import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import { useLoginUserStore } from '@/stores/loginUser'
 import {
   getAppVoById,
@@ -221,6 +227,10 @@ const appDetailVisible = ref(false)
 // 显示应用详情
 const showAppDetail = () => {
   appDetailVisible.value = true
+}
+
+const goBack = () => {
+  router.back()
 }
 
 // 加载对话历史
@@ -615,7 +625,7 @@ onUnmounted(() => {
 
 /* 左侧对话区域 */
 .chat-section {
-  flex: 2;
+  flex: 1;
   display: flex;
   flex-direction: column;
   background: white;
@@ -650,7 +660,7 @@ onUnmounted(() => {
 }
 
 .message-content {
-  max-width: 70%;
+  max-width: 86%;
   padding: 12px 16px;
   border-radius: 12px;
   line-height: 1.5;
@@ -708,7 +718,7 @@ onUnmounted(() => {
 
 /* 右侧预览区域 */
 .preview-section {
-  flex: 3;
+  flex: 2;
   display: flex;
   flex-direction: column;
   background: white;

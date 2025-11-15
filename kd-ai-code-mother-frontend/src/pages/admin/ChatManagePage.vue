@@ -204,7 +204,6 @@ const deleteMessage = async (id: number | undefined) => {
 }
 
 .message-text {
-  max-width: 300px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -21,11 +21,19 @@ const router = createRouter({
       path: '/user/login',
       name: '用户登录',
       component: UserLoginPage,
+      meta: {
+        hideHeader: true,
+        hideFooter: true,
+      }
     },
     {
       path: '/user/register',
       name: '用户注册',
       component: UserRegisterPage,
+      meta: {
+        hideHeader: true,
+        hideFooter: true,
+      }
     },
     {
       path: '/admin/userManage',
@@ -33,6 +41,7 @@ const router = createRouter({
       component: UserManagePage,
       meta: {
         access: ACCESS_ENUM.ADMIN,
+        hideFooter: true,
       },
     },
     {
@@ -41,12 +50,17 @@ const router = createRouter({
       component: AppManagePage,
       meta: {
         access: ACCESS_ENUM.ADMIN,
+        hideFooter: true,
       },
     },
     {
       path: '/app/chat/:id',
       name: '应用对话',
       component: AppChatPage,
+      meta: {
+        hideHeader: true,
+        hideFooter: true,
+      }
     },
     {
       path: '/app/edit/:id',
@@ -59,6 +73,8 @@ const router = createRouter({
       component: ChatManagePage,
       meta: {
         access: ACCESS_ENUM.ADMIN,
+        hideHeader: true,
+        hideFooter: true,
       },
     },
   ],
