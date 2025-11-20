@@ -39,3 +39,10 @@ langchain4j:
 
 ## 应用部署方案
 ![img3](https://pic.code-nav.cn/course_picture/1608440217629360130/qgMiswQNzqe9LQNk.webp)
+
+
+## 工程项目生成
+![img4](https://pic.code-nav.cn/course_picture/1608440217629360130/ykou20zszL3gfaMI.webp)
+
+### AI 流式处理过程图
+![img5](https://pic.code-nav.cn/course_picture/1608440217629360130/YYvsOP9syYHjk4YY.webp)

@@ -17,12 +17,19 @@
           </template>
           应用详情
         </a-button>
-        <a-button type="primary" @click="deployApp" :loading="deploying">
-          <template #icon>
-            <CloudUploadOutlined />
-          </template>
-          部署按钮
-        </a-button>
+        <a-popconfirm
+          title="是否确定部署应用?"
+          ok-text="确定"
+          cancel-text="取消"
+          @confirm="deployApp"
+        >
+          <a-button type="primary" :loading="deploying">
+            <template #icon>
+              <CloudUploadOutlined />
+            </template>
+            部署按钮
+          </a-button>
+        </a-popconfirm>
       </div>
     </div>
 
