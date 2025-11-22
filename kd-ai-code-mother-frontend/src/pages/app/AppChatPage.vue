@@ -237,7 +237,7 @@ const showAppDetail = () => {
 }
 
 const goBack = () => {
-  router.back()
+  router.push('/')
 }
 
 // 加载对话历史

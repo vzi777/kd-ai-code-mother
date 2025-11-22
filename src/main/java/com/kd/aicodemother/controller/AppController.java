@@ -12,6 +12,7 @@ import com.kd.aicodemother.constant.UserConstant;
 import com.kd.aicodemother.exception.BusinessException;
 import com.kd.aicodemother.exception.ErrorCode;
 import com.kd.aicodemother.exception.ThrowUtils;
+import com.kd.aicodemother.manager.CosManager;
 import com.kd.aicodemother.model.dto.app.*;
 import com.kd.aicodemother.model.entity.App;
 import com.kd.aicodemother.model.entity.User;
@@ -40,6 +41,9 @@ import java.util.Map;
 @RestController
 @RequestMapping("/app")
 public class AppController {
+
+    @Resource
+    private CosManager cosManager;
 
     @Resource
     private AppService appService;
@@ -118,7 +122,7 @@ public class AppController {
         // 应用名称暂时为 initPrompt 前 12 位
         app.setAppName(initPrompt.substring(0, Math.min(initPrompt.length(), 12)));
         // 暂时设置为多文件生成
-        app.setCodeGenType(CodeGenTypeEnum.VUE_PROJECT.getValue());
+        app.setCodeGenType(CodeGenTypeEnum.HTML.getValue());
         // 插入数据库
         boolean result = appService.save(app);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
@@ -178,6 +182,10 @@ public class AppController {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
         }
         boolean result = appService.removeById(id);
+        if (result) {
+            // 删除应用对应的封面图
+            cosManager.deleteObjectByUrl(oldApp.getCover());
+        }
         return ResultUtils.success(result);
     }
 
@@ -265,6 +273,10 @@ public class AppController {
         App oldApp = appService.getById(id);
         ThrowUtils.throwIf(oldApp == null, ErrorCode.NOT_FOUND_ERROR);
         boolean result = appService.removeById(id);
+        if (result) {
+            // 删除应用对应的封面图
+            cosManager.deleteObjectByUrl(oldApp.getCover());
+        }
         return ResultUtils.success(result);
     }
 

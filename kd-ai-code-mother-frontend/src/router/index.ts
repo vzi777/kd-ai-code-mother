@@ -73,7 +73,6 @@ const router = createRouter({
       component: ChatManagePage,
       meta: {
         access: ACCESS_ENUM.ADMIN,
-        hideHeader: true,
         hideFooter: true,
       },
     },
