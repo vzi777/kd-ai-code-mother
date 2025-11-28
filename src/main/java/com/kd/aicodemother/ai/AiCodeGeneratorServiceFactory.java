@@ -2,12 +2,12 @@ package com.kd.aicodemother.ai;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.kd.aicodemother.ai.chatmemory.CustomRedisChatMemoryStore;
 import com.kd.aicodemother.ai.tools.FileWriteTool;
 import com.kd.aicodemother.exception.BusinessException;
 import com.kd.aicodemother.exception.ErrorCode;
 import com.kd.aicodemother.model.enums.CodeGenTypeEnum;
 import com.kd.aicodemother.service.ChatHistoryService;
-import dev.langchain4j.community.store.memory.chat.redis.RedisChatMemoryStore;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.model.chat.ChatModel;
@@ -38,7 +38,7 @@ public class AiCodeGeneratorServiceFactory {
     private StreamingChatModel reasoningStreamingChatModel;
 
     @Resource
-    private RedisChatMemoryStore redisChatMemoryStore;
+    private CustomRedisChatMemoryStore redisChatMemoryStore;
 
     @Resource
     private ChatHistoryService chatHistoryService;

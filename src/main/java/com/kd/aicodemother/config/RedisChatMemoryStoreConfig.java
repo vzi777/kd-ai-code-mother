@@ -1,6 +1,6 @@
 package com.kd.aicodemother.config;
 
-import dev.langchain4j.community.store.memory.chat.redis.RedisChatMemoryStore;
+import com.kd.aicodemother.ai.chatmemory.CustomRedisChatMemoryStore;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -25,8 +25,8 @@ public class RedisChatMemoryStoreConfig {
     private long ttl;
 
     @Bean
-    public RedisChatMemoryStore redisChatMemoryStore() {
-        return RedisChatMemoryStore.builder()
+    public CustomRedisChatMemoryStore redisChatMemoryStore() {
+        return CustomRedisChatMemoryStore.builder()
                 .host(host)
                 .port(port)
                 .password(password)
