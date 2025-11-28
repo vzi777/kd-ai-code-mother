@@ -1,11 +1,12 @@
 package com.kd.aicodemother.service;
 
+import com.kd.aicodemother.model.dto.app.AppAddRequest;
 import com.kd.aicodemother.model.dto.app.AppQueryRequest;
+import com.kd.aicodemother.model.entity.App;
 import com.kd.aicodemother.model.entity.User;
 import com.kd.aicodemother.model.vo.AppVO;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.service.IService;
-import com.kd.aicodemother.model.entity.App;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
@@ -16,6 +17,14 @@ import java.util.List;
  * @author kd
  */
 public interface AppService extends IService<App> {
+
+    /**
+     * 创建应用
+     * @param appAddRequest
+     * @param loginUser
+     * @return
+     */
+    Long createApp(AppAddRequest appAddRequest, User loginUser);
 
     /**
      * 将应用对象转为VO

@@ -46,3 +46,7 @@ langchain4j:
 
 ### AI 流式处理过程图
 ![img5](https://pic.code-nav.cn/course_picture/1608440217629360130/YYvsOP9syYHjk4YY.webp)
+
+
+### AI 智能选择方案
+![img6](https://pic.code-nav.cn/course_picture/1608440217629360130/5862Jm82YJYke6Qd.webp)
