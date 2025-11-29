@@ -13,6 +13,28 @@
           {{ formatCodeGenType(appInfo.codeGenType) }}
         </a-tag>
       </div>
+      <div class="header-center">
+        <a-button-group>
+          <a-button
+            :type="viewMode === 'preview' ? 'primary' : 'default'"
+            @click="setViewMode('preview')"
+          >
+            <template #icon>
+              <ExportOutlined />
+            </template>
+            预览页面
+          </a-button>
+          <a-button
+            :type="viewMode === 'code' ? 'primary' : 'default'"
+            @click="setViewMode('code')"
+          >
+            <template #icon>
+              <CodeOutlined />
+            </template>
+            展示代码
+          </a-button>
+        </a-button-group>
+      </div>
       <div class="header-right">
         <a-button type="default" @click="showAppDetail">
           <template #icon>
@@ -157,13 +179,13 @@
           </div>
         </div>
       </div>
-      <!-- 右侧网页展示区域 -->
+      <!-- 右侧展示区域 -->
       <div class="preview-section">
         <div class="preview-header">
-          <h3>生成后的网页展示</h3>
+          <h3>{{ viewMode === 'preview' ? '生成后的网页展示' : '生成的代码展示' }}</h3>
           <div class="preview-actions">
             <a-button
-              v-if="isOwner && previewUrl"
+              v-if="viewMode === 'preview' && isOwner && previewUrl"
               type="link"
               :danger="isEditMode"
               @click="toggleEditMode"
@@ -175,7 +197,7 @@
               </template>
               {{ isEditMode ? '退出编辑' : '编辑模式' }}
             </a-button>
-            <a-button v-if="previewUrl" type="link" @click="openInNewTab">
+            <a-button v-if="viewMode === 'preview' && previewUrl" type="link" @click="openInNewTab">
               <template #icon>
                 <ExportOutlined />
               </template>
@@ -183,22 +205,78 @@
             </a-button>
           </div>
         </div>
-        <div class="preview-content">
-          <div v-if="!previewUrl && !isGenerating" class="preview-placeholder">
-            <div class="placeholder-icon">🌐</div>
-            <p>网站文件生成完成后将在这里展示</p>
-          </div>
-          <div v-else-if="isGenerating" class="preview-loading">
-            <a-spin size="large" />
-            <p>正在生成网站...</p>
-          </div>
-          <iframe
-            v-else
-            :src="previewUrl"
-            class="preview-iframe"
-            frameborder="0"
-            @load="onIframeLoad"
-          ></iframe>
+        <div class="preview-content-wrapper">
+          <!-- 预览模式 -->
+          <template v-if="viewMode === 'preview'" class="preview-content">
+            <div v-if="!previewUrl && !isGenerating" class="preview-placeholder">
+              <div class="placeholder-icon">🌐</div>
+              <p>网站文件生成完成后将在这里展示</p>
+            </div>
+            <div v-else-if="isGenerating" class="preview-loading">
+              <a-spin size="large" />
+              <p>正在生成网站...</p>
+            </div>
+            <iframe
+              v-else
+              :src="previewUrl"
+              class="preview-iframe"
+              frameborder="0"
+              @load="onIframeLoad"
+            ></iframe>
+          </template>
+
+          <!-- 代码模式 -->
+          <template v-else>
+            <div v-if="loadingCode" class="preview-loading">
+              <a-spin size="large" />
+              <p>正在加载代码...</p>
+            </div>
+            <div v-else-if="codeFiles.length > 0" class="code-mode-content">
+              <a-layout>
+                <a-layout-sider theme="light">
+                  <!-- 左侧文件列表 -->
+                  <div class="file-list-panel">
+                    <div class="file-list-header">
+                      <h4>文件列表</h4>
+                    </div>
+                    <a-list item-layout="horizontal" :data-source="codeFiles" class="file-list">
+                      <template #renderItem="{ item, index }">
+                        <a-list-item
+                          :class="
+                            'file-list-item ' + (selectedFileIndex === index ? 'selected' : '')
+                          "
+                          @click="selectFile(index)"
+                        >
+                          <div class="file-name">
+                            {{ item.fileName.split('/').pop() || item.fileName }}
+                          </div>
+                        </a-list-item>
+                      </template>
+                    </a-list>
+                  </div>
+                </a-layout-sider>
+                <a-layout-content>
+                  <!-- 右侧文件内容 -->
+                  <div class="file-content-panel">
+                    <div v-if="selectedFile" class="file-content">
+                      <MarkdownRenderer
+                        v-if="selectedFile.content"
+                        :content="selectedFile.content"
+                      />
+                    </div>
+                    <div v-else class="file-content-placeholder">
+                      <div class="placeholder-icon">📄</div>
+                      <p>点击左侧文件查看内容</p>
+                    </div>
+                  </div>
+                </a-layout-content>
+              </a-layout>
+            </div>
+            <div v-else class="preview-placeholder">
+              <div class="placeholder-icon">📄</div>
+              <p>暂无代码内容</p>
+            </div>
+          </template>
         </div>
       </div>
     </div>
@@ -222,7 +300,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick, onUnmounted, computed } from 'vue'
+import { ref, onMounted, nextTick, onUnmounted, computed, h } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
@@ -250,6 +328,7 @@ import {
   InfoCircleOutlined,
   DownloadOutlined,
   EditOutlined,
+  CodeOutlined,
 } from '@ant-design/icons-vue'
 
 const route = useRoute()
@@ -268,6 +347,12 @@ interface Message {
   createTime?: string
 }
 
+// 生成的代码文件
+interface GeneratedFile {
+  fileName: string
+  content: string
+}
+
 const messages = ref<Message[]>([])
 const userInput = ref('')
 const isGenerating = ref(false)
@@ -283,6 +368,11 @@ const historyLoaded = ref(false)
 const previewUrl = ref('')
 const previewReady = ref(false)
 
+// 代码展示相关
+const codeFiles = ref<GeneratedFile[]>([])
+const loadingCode = ref(false)
+const selectedFileIndex = ref(0)
+
 // 部署相关
 const deploying = ref(false)
 const deployModalVisible = ref(false)
@@ -290,6 +380,14 @@ const deployUrl = ref('')
 
 // 下载相关
 const downloading = ref(false)
+
+// 视图模式相关
+const viewMode = ref<'preview' | 'code'>('preview')
+
+// 选中的文件
+const selectedFile = computed(() => {
+  return codeFiles.value[selectedFileIndex.value] || null
+})
 
 // 可视化编辑相关
 const isEditMode = ref(false)
@@ -363,6 +461,7 @@ const downloadCode = async () => {
 const loadChatHistory = async (isLoadMore = false) => {
   if (!appId.value || loadingHistory.value) return
   loadingHistory.value = true
+  loadingCode.value = true
   try {
     const params: API.listAppChatHistoryParams = {
       appId: appId.value,
@@ -384,6 +483,13 @@ const loadChatHistory = async (isLoadMore = false) => {
             createTime: chat.createTime,
           }))
           .reverse() // 反转数组，让老消息在前
+
+        // 解析历史消息中的代码文件
+        historyMessages.forEach((message) => {
+          if (message.type === 'ai') {
+            parseWriteFileContent(message.content)
+          }
+        })
         if (isLoadMore) {
           // 加载更多时，将历史消息添加到开头
           messages.value.unshift(...historyMessages)
@@ -405,6 +511,7 @@ const loadChatHistory = async (isLoadMore = false) => {
     message.error('加载对话历史失败')
   } finally {
     loadingHistory.value = false
+    loadingCode.value = false
   }
 }
 
@@ -568,6 +675,10 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
           fullContent += content
           messages.value[aiMessageIndex]!.content = fullContent
           messages.value[aiMessageIndex]!.loading = false
+
+          // 解析生成的代码文件的内容
+          parseWriteFileContent(fullContent)
+
           scrollToBottom()
         }
       } catch (error) {
@@ -747,6 +858,68 @@ const getInputPlaceholder = () => {
   return '请描述你想生成的网站，越详细效果越好哦'
 }
 
+// 设置视图模式
+const setViewMode = (mode: 'preview' | 'code') => {
+  viewMode.value = mode
+  // 当切换到代码模式时，确保代码文件已解析
+  if (mode === 'code') {
+    // 重新解析所有AI消息中的代码文件
+    codeFiles.value = []
+    messages.value.forEach((message) => {
+      if (message.type === 'ai') {
+        parseWriteFileContent(message.content)
+      }
+    })
+    // 重置选中文件索引
+    selectedFileIndex.value = 0
+  }
+}
+
+// 选择文件
+const selectFile = (index: number) => {
+  selectedFileIndex.value = index
+}
+
+// 解析写入代码文件工具内容
+const parseWriteFileContent = (content: string): GeneratedFile | null => {
+  if (!content) {
+    return null
+  }
+
+  // 查找 <kd-code> 标签内的 <kd-write> 内容
+  const kdCodeRegex =
+    /<kd-code>[\s\S]*?<kd-write\s+file="([^"]+)">([\s\S]*?)<\/kd-write>[\s\S]*?<\/kd-code>/g
+
+  let match
+  let lastFile: GeneratedFile | null = null
+
+  while ((match = kdCodeRegex.exec(content)) !== null) {
+    const fileName = match[1]
+    const fileContent = match[2]
+
+    if (fileName && fileContent) {
+      // 检查是否已经存在相同的文件，如果存在则更新内容
+      const existingFileIndex = codeFiles.value.findIndex((file) => file.fileName === fileName)
+      if (existingFileIndex >= 0) {
+        const existingFile = codeFiles.value[existingFileIndex]
+        if (existingFile) {
+          existingFile.content = fileContent
+          lastFile = existingFile
+        }
+      } else {
+        const newFile: GeneratedFile = {
+          fileName,
+          content: fileContent,
+        }
+        codeFiles.value.push(newFile)
+        lastFile = newFile
+      }
+    }
+  }
+
+  return lastFile
+}
+
 // 页面加载时获取应用信息
 onMounted(() => {
   fetchAppInfo()
@@ -784,6 +957,11 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.header-center {
+  display: flex;
+  align-items: center;
 }
 
 .code-gen-type-tag {
@@ -912,7 +1090,7 @@ onUnmounted(() => {
   background: white;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  overflow: hidden;
+  overflow: auto;
 }
 
 .preview-header {
@@ -934,10 +1112,14 @@ onUnmounted(() => {
   gap: 8px;
 }
 
-.preview-content {
+.preview-content-wrapper {
   flex: 1;
   position: relative;
   overflow: hidden;
+}
+
+.preview-content {
+  height: 100%;
 }
 
 .preview-placeholder {
@@ -971,6 +1153,103 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   border: none;
+}
+
+/* 代码模式内容区域 */
+.code-mode-content {
+  height: 100%;
+}
+
+/* Ant Design Layout 样式覆盖 */
+.code-mode-content :deep(.ant-layout) {
+  height: 100%;
+}
+
+.code-mode-content :deep(.ant-layout-sider) {
+  height: 100%;
+  overflow: hidden;
+}
+
+.code-mode-content :deep(.ant-layout-sider .ant-layout-sider-children) {
+  height: 100%;
+  overflow: hidden;
+}
+
+.code-mode-content :deep(.ant-layout > .ant-layout-content) {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 左侧文件列表面板 */
+.file-list-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.file-list-header {
+  flex-shrink: 0;
+  padding: 10px;
+  border-bottom: 1px solid #e1e4e8;
+}
+
+.file-list-header h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #24292e;
+}
+
+.file-list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.file-list-item {
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.file-list-item:hover {
+  background-color: #f6f8fa;
+}
+
+.file-list-item.selected {
+  background-color: #e6f7ff;
+  border-right: 3px solid #1890ff;
+}
+
+.file-name {
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-size: 16px;
+  color: #24292e;
+}
+
+/* 右侧文件内容面板 */
+.file-content-panel {
+  height: 100%;
+  overflow: auto;
+  border-left: 1px solid #e1e4e8;
+}
+
+.file-content {
+  width: 100%;
+  padding: 0 10px;
+  font-size: 16px;
+}
+
+.file-content-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: #666;
+}
+
+.file-content-placeholder .placeholder-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
 }
 
 .selected-element-alert {

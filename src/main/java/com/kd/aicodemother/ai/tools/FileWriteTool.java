@@ -70,10 +70,14 @@ public class FileWriteTool extends BaseTool{
         String suffix = FileUtil.getSuffix(relativeFilePath);
         String content = arguments.getStr("content");
         return String.format("""
-                [工具调用] %s %s
+                [工具调用] %s
+                <kd-code>
+                <kd-write file="%s">
                 ```%s
                 %s
                 ```
+                </kd-write>
+                </kd-code>
                 """, getDisplayName(), relativeFilePath, suffix, content);
     }
 }

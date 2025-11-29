@@ -38,9 +38,27 @@ const md: MarkdownIt = new MarkdownIt({
   },
 })
 
+// 处理 kd-code 标签的函数
+const processKdCodeTags = (content: string): string => {
+  // 匹配并替换 kd-code 标签
+  const kdCodeRegex = /<kd-code>[\s\S]*?<kd-write\s+file="([^"]+)">[\s\S]*?<\/kd-write>[\s\S]*?<\/kd-code>/g
+
+  return content.replace(kdCodeRegex, (match, filePath) => {
+    const fileName = filePath.split('/').pop() || filePath
+    return `<div class="kd-code-card">
+      <div class="kd-code-header">
+        <span class="kd-file-name">${fileName}</span>
+        <span class="kd-file-path">${filePath}</span>
+      </div>
+    </div>`
+  })
+}
+
 // 计算渲染后的 Markdown
 const renderedMarkdown = computed(() => {
-  return md.render(props.content)
+  // 先处理 kd-code 标签，然后再渲染 markdown
+  const processedContent = processKdCodeTags(props.content)
+  return md.render(processedContent)
 })
 </script>
 
@@ -213,5 +231,36 @@ const renderedMarkdown = computed(() => {
 .markdown-content :deep(.hljs-title) {
   color: #6f42c1;
   font-weight: 600;
+}
+
+/* kd-code 卡片样式 */
+.markdown-content :deep(.kd-code-card) {
+  background: #f5f5f5;
+  border-radius: 8px;
+  padding: 10px 16px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  color: #1a1a1a;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  border: 1px solid #e8e8e8;
+}
+
+.markdown-content :deep(.kd-file-name) {
+  font-size: 16px;
+  font-weight: 500;
+  color: rgb(52 59 69);
+}
+
+.markdown-content :deep(.kd-file-path) {
+  font-size: 14px;
+  font-weight: 300;
+  color: rgb(107 114 128);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: 10px;
+}
+
+.markdown-content :deep(.kd-code-card:hover) {
+  background: #f0f0f0;
 }
 </style>
