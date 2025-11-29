@@ -1,5 +1,6 @@
 package com.kd.aicodemother.ai.tools;
 
+import cn.hutool.core.io.FileUtil;
 import cn.hutool.json.JSONObject;
 import com.kd.aicodemother.constant.AppConstant;
 import dev.langchain4j.agent.tool.P;
@@ -24,22 +25,20 @@ import java.nio.file.StandardOpenOption;
 @Component
 public class FileModifyTool extends BaseTool {
 
+    /**
+     * 用 ThreadLocal 缓存当前线程的 appId
+     */
+    private final ThreadLocal<Long> currentAppId = new ThreadLocal<>();
+
     @Tool("修改文件内容，用新内容替换指定的旧内容")
     public String modifyFile(@P("文件的相对路径") String relativeFilePath,
                              @P("要替换的旧内容") String oldContent,
                              @P("替换后的新内容") String newContent,
                              @ToolMemoryId Long appId) {
+        currentAppId.set(appId);
         try {
             Path path = Paths.get(relativeFilePath);
-            if (!path.isAbsolute()) {
-                String projectDirName = "vue_project_" + appId;
-                Path projectRoot = Paths.get(AppConstant.CODE_OUTPUT_ROOT_DIR, projectDirName);
-                path = projectRoot.resolve(relativeFilePath);
-            }
-            if (!Files.exists(path) || !Files.isRegularFile(path)) {
-                return "错误：文件不存在或不是文件 - " + relativeFilePath;
-            }
-            String originalContent = Files.readString(path);
+            String originalContent = readFileContent(relativeFilePath, appId);
             if (!originalContent.contains(oldContent)) {
                 return "警告：文件中未找到要替换的内容，文件未修改 - " + relativeFilePath;
             }
@@ -70,11 +69,22 @@ public class FileModifyTool extends BaseTool {
     @Override
     public String generateToolExecutedResult(JSONObject arguments) {
         String relativeFilePath = arguments.getStr("relativeFilePath");
+        String suffix = FileUtil.getSuffix(relativeFilePath);
         String oldContent = arguments.getStr("oldContent");
         String newContent = arguments.getStr("newContent");
+        Long appId = currentAppId.get();
+        String newCompleteContent = readFileContent(relativeFilePath, appId);
         // 显示对比内容
         return String.format("""
-                [工具调用] %s %s
+                [工具调用] %s
+                
+                <kd-code>
+                <kd-write file="%s">
+                ```%s
+                %s
+                ```
+                </kd-write>
+                </kd-code>
                 
                 替换前：
                 ```
@@ -85,6 +95,30 @@ public class FileModifyTool extends BaseTool {
                 ```
                 %s
                 ```
-                """, getDisplayName(), relativeFilePath, oldContent, newContent);
+                """, getDisplayName(), relativeFilePath, suffix, newCompleteContent, oldContent, newContent);
+    }
+
+    /**
+     * 读取文件内容
+     * @param relativeFilePath
+     * @param appId
+     * @return
+     */
+    private String readFileContent(String relativeFilePath, Long appId) {
+        try {
+            Path path = Paths.get(relativeFilePath);
+            if (!path.isAbsolute()) {
+                String projectDirName = "vue_project_" + appId;
+                Path projectRoot = Paths.get(AppConstant.CODE_OUTPUT_ROOT_DIR, projectDirName);
+                path = projectRoot.resolve(relativeFilePath);
+            }
+            if (!Files.exists(path) || !Files.isRegularFile(path)) {
+                return "错误：文件不存在或不是文件 - " + relativeFilePath;
+            }
+            return Files.readString(path);
+        } catch (Exception e) {
+            log.error("读取文件内容失败: {}", relativeFilePath, e);
+            return "";
+        }
     }
 }
