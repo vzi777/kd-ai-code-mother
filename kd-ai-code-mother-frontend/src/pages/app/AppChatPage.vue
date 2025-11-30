@@ -17,6 +17,7 @@
         <a-button-group>
           <a-button
             :type="viewMode === 'preview' ? 'primary' : 'default'"
+            :disabled="buttonsDisabled"
             @click="setViewMode('preview')"
           >
             <template #icon>
@@ -76,12 +77,6 @@
       <div class="chat-section">
         <!-- 消息区域 -->
         <div class="messages-container" ref="messagesContainer">
-          <!-- 加载更多按钮 -->
-          <div v-if="hasMoreHistory" class="load-more-container">
-            <a-button type="link" @click="loadMoreHistory" :loading="loadingHistory" size="small">
-              加载更多历史消息
-            </a-button>
-          </div>
           <div v-for="(message, index) in messages" :key="index" class="message-item">
             <div v-if="message.type === 'user'" class="user-message">
               <div class="message-content">{{ message.content }}</div>
@@ -338,6 +333,7 @@ const loginUserStore = useLoginUserStore()
 // 应用信息
 const appInfo = ref<API.AppVO>()
 const appId = ref<any>()
+const pageSize = ref<number>(10)
 
 // 对话相关
 interface Message {
@@ -381,8 +377,18 @@ const deployUrl = ref('')
 // 下载相关
 const downloading = ref(false)
 
+// 是否是第一次加载的标志
+const isFirstLoad = ref(true)
+
+// 自动滚动相关
+const autoScrollEnabled = ref(true)
+const lastScrollTop = ref(0)
+
 // 视图模式相关
 const viewMode = ref<'preview' | 'code'>('preview')
+
+// 按钮禁用状态
+const buttonsDisabled = ref(false)
 
 // 选中的文件
 const selectedFile = computed(() => {
@@ -465,7 +471,7 @@ const loadChatHistory = async (isLoadMore = false) => {
   try {
     const params: API.listAppChatHistoryParams = {
       appId: appId.value,
-      pageSize: 10,
+      pageSize: pageSize.value,
     }
     // 如果是加载更多，传递最后一条消息的创建时间作为游标
     if (isLoadMore && lastCreateTime.value) {
@@ -500,7 +506,16 @@ const loadChatHistory = async (isLoadMore = false) => {
         // 更新游标
         lastCreateTime.value = chatHistories[chatHistories.length - 1]?.createTime
         // 检查是否还有更多历史
-        hasMoreHistory.value = chatHistories.length === 10
+        hasMoreHistory.value = chatHistories.length === pageSize.value
+
+        // 如果是初始加载且还有更多历史消息，自动加载所有
+        if (!isLoadMore && hasMoreHistory.value) {
+          loadingHistory.value = false
+          loadingCode.value = false
+          pageSize.value = res.data.data.totalRow || 10
+          await loadChatHistory(true)
+          return
+        }
       } else {
         hasMoreHistory.value = false
       }
@@ -515,10 +530,6 @@ const loadChatHistory = async (isLoadMore = false) => {
   }
 }
 
-// 加载更多历史消息
-const loadMoreHistory = async () => {
-  await loadChatHistory(true)
-}
 
 // 获取应用信息
 const fetchAppInfo = async () => {
@@ -541,6 +552,12 @@ const fetchAppInfo = async () => {
       // 如果有至少2条对话记录，展示对应的网站
       if (messages.value.length >= 2) {
         updatePreview()
+      }
+      // 如果是第一次加载且有历史消息，自动滚动到底部
+      if (isFirstLoad.value && messages.value.length > 0) {
+        await nextTick()
+        scrollToBottom()
+        isFirstLoad.value = false
       }
       // 检查是否需要自动发送初始提示词
       // 只有在是自己的应用且没有对话历史时才自动发送
@@ -580,10 +597,13 @@ const sendInitialMessage = async (prompt: string) => {
   })
 
   await nextTick()
-  scrollToBottom()
+  // 发送初始消息时重新启用自动滚动
+  autoScrollEnabled.value = true
 
-  // 开始生成
+  // 开始生成 - 切换到代码模式并禁用按钮
   isGenerating.value = true
+  viewMode.value = 'code'
+  buttonsDisabled.value = true
   await generateCode(prompt, aiMessageIndex)
 }
 
@@ -630,10 +650,13 @@ const sendMessage = async () => {
   })
 
   await nextTick()
-  scrollToBottom()
+  // 发送消息时重新启用自动滚动
+  autoScrollEnabled.value = true
 
-  // 开始生成
+  // 开始生成 - 切换到代码模式并禁用按钮
   isGenerating.value = true
+  viewMode.value = 'code'
+  buttonsDisabled.value = true
   await generateCode(message, aiMessageIndex)
 }
 
@@ -732,6 +755,8 @@ const handleError = (error: unknown, aiMessageIndex: number) => {
   messages.value[aiMessageIndex]!.loading = false
   message.error('生成失败，请重试')
   isGenerating.value = false
+  // 恢复按钮状态
+  buttonsDisabled.value = false
 }
 
 // 更新预览
@@ -745,8 +770,30 @@ const updatePreview = () => {
 }
 
 // 滚动到底部
+// 处理滚动事件
+const handleScroll = () => {
+  const container = messagesContainer.value
+  if (!container) return
+
+  const currentScrollTop = container.scrollTop
+  const scrollHeight = container.scrollHeight
+  const clientHeight = container.clientHeight
+
+  // 如果用户向上滚动，禁用自动滚动
+  if (currentScrollTop < lastScrollTop.value) {
+    autoScrollEnabled.value = false
+  }
+
+  // 如果滚动到底部附近（距离底部50px以内），重新启用自动滚动
+  if (scrollHeight - currentScrollTop - clientHeight < 50) {
+    autoScrollEnabled.value = true
+  }
+
+  lastScrollTop.value = currentScrollTop
+}
+
 const scrollToBottom = () => {
-  if (messagesContainer.value) {
+  if (messagesContainer.value && autoScrollEnabled.value) {
     messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
   }
 }
@@ -928,11 +975,24 @@ onMounted(() => {
   window.addEventListener('message', (event) => {
     visualEditor.handleIframeMessage(event)
   })
+
+  // 监听消息容器的滚动事件
+  const container = messagesContainer.value
+  if (container) {
+    container.addEventListener('scroll', handleScroll)
+    // 初始化最后滚动位置
+    lastScrollTop.value = container.scrollTop
+  }
 })
 
 // 清理资源
 onUnmounted(() => {
   // EventSource 会在组件卸载时自动清理
+  // 移除滚动事件监听器
+  const container = messagesContainer.value
+  if (container) {
+    container.removeEventListener('scroll', handleScroll)
+  }
 })
 </script>
 
@@ -1004,7 +1064,7 @@ onUnmounted(() => {
   flex: 1;
   padding: 16px;
   overflow-y: auto;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 .message-item {
@@ -1055,12 +1115,6 @@ onUnmounted(() => {
   color: #666;
 }
 
-/* 加载更多按钮 */
-.load-more-container {
-  text-align: center;
-  padding: 8px 0;
-  margin-bottom: 16px;
-}
 
 /* 输入区域 */
 .input-container {
