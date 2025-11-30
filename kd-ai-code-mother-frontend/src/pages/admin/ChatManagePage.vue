@@ -11,9 +11,14 @@
           placeholder="选择消息类型"
           style="width: 120px"
         >
-          <a-select-option value="">全部</a-select-option>
-          <a-select-option value="user">用户消息</a-select-option>
-          <a-select-option value="assistant">AI消息</a-select-option>
+          <a-select-option :value="null">全部</a-select-option>
+          <a-select-option
+            v-for="option in CHAT_HISTORY_MESSAGE_TYPE_OPTIONS"
+            :key="option.value"
+            :value="option.value"
+          >
+            {{ option.label }}
+          </a-select-option>
         </a-select>
       </a-form-item>
       <a-form-item label="应用ID">
@@ -43,8 +48,8 @@
           </a-tooltip>
         </template>
         <template v-else-if="column.dataIndex === 'messageType'">
-          <a-tag :color="record.messageType === 'user' ? 'blue' : 'green'">
-            {{ record.messageType === 'user' ? '用户消息' : 'AI消息' }}
+          <a-tag :color="getTagColor(record.messageType)">
+            {{ formatCodeGenType(record.messageType) }}
           </a-tag>
         </template>
         <template v-else-if="column.dataIndex === 'createTime'">
@@ -71,6 +76,10 @@ import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { listAllChatHistoryByPageForAdmin } from '@/api/chatHistoryController'
 import { formatTime } from '@/utils/time'
+import {
+  CHAT_HISTORY_MESSAGE_TYPE_OPTIONS,
+  formatCodeGenType
+} from '@/utils/chatHistoryMessageTypes.ts'
 
 const router = useRouter()
 
@@ -123,6 +132,18 @@ const searchParams = reactive<API.ChatHistoryQueryRequest>({
   pageNum: 1,
   pageSize: 10,
 })
+
+// 根据不同的消息类型返回不同的tag颜色
+const getTagColor = (type: string | undefined) => {
+  switch (type) {
+    case 'user':
+      return 'blue'
+    case 'ai':
+      return 'green'
+    default:
+      return ''
+  }
+}
 
 // 获取数据
 const fetchData = async () => {

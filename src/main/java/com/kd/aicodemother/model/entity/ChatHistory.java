@@ -43,10 +43,22 @@ public class ChatHistory implements Serializable {
     private String message;
 
     /**
-     * user/ai
+     * user/ai/tool
      */
     @Column("messageType")
     private String messageType;
+
+    /**
+     * 工具调用ID
+     */
+    @Column("toolCallId")
+    private String toolCallId;
+
+    /**
+     * 工具名称
+     */
+    @Column("toolName")
+    private String toolName;
 
     /**
      * 应用id

@@ -6,6 +6,7 @@ import lombok.EqualsAndHashCode;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 对话历史查询请求
@@ -30,6 +31,11 @@ public class ChatHistoryQueryRequest extends PageRequest implements Serializable
      * 消息类型（user/ai）
      */
     private String messageType;
+
+    /**
+     * 多个消息类型
+     */
+    private List<String> messageTypes;
 
     /**
      * 应用id

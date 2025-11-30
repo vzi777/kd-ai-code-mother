@@ -12,8 +12,8 @@ dayjs.locale('zh-cn')
  * @returns 格式化后的时间字符串，如果时间为空则返回空字符串
  */
 export const formatTime = (time: string | undefined, format = 'YYYY-MM-DD HH:mm:ss'): string => {
-    if (!time) return ''
-    return dayjs(time).format(format)
+  if (!time) return ''
+  return dayjs(time).format(format)
 }
 
 /**
@@ -22,8 +22,8 @@ export const formatTime = (time: string | undefined, format = 'YYYY-MM-DD HH:mm:
  * @returns 相对时间字符串，如 "2小时前"
  */
 export const formatRelativeTime = (time: string | undefined): string => {
-    if (!time) return ''
-    return dayjs(time).fromNow()
+  if (!time) return ''
+  return dayjs(time).fromNow()
 }
 
 /**
@@ -32,6 +32,6 @@ export const formatRelativeTime = (time: string | undefined): string => {
  * @returns 日期字符串，如 "2024-01-01"
  */
 export const formatDate = (time: string | undefined): string => {
-    if (!time) return ''
-    return dayjs(time).format('YYYY-MM-DD')
+  if (!time) return ''
+  return dayjs(time).format('YYYY-MM-DD')
 }

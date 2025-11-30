@@ -29,6 +29,27 @@ public interface ChatHistoryService extends IService<ChatHistory> {
     boolean addChatMessage(Long appId, String message, String messageType, Long userId);
 
     /**
+     * 添加工具调用请求消息
+     *
+     * @param appId 应用ID
+     * @param message 消息内容
+     * @param userId 用户ID
+     * @return 是否添加成功
+     */
+    boolean addToolExecutionRequestMessage(Long appId, String message, Long userId);
+
+    /**
+     * 添加工具执行结果消息
+     * @param appId
+     * @param message
+     * @param toolCallId
+     * @param toolName
+     * @param userId
+     * @return
+     */
+    boolean addToolExecutionResultMessage(Long appId, String message, String toolCallId, String toolName, Long userId);
+
+    /**
      * 删除应用的所有聊天消息
      *
      * @param appId 应用ID

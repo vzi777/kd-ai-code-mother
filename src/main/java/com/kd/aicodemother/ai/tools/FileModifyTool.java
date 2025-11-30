@@ -37,7 +37,7 @@ public class FileModifyTool extends BaseTool {
                              @ToolMemoryId Long appId) {
         currentAppId.set(appId);
         try {
-            Path path = Paths.get(relativeFilePath);
+            Path path = getPath(relativeFilePath, appId);
             String originalContent = readFileContent(relativeFilePath, appId);
             if (!originalContent.contains(oldContent)) {
                 return "警告：文件中未找到要替换的内容，文件未修改 - " + relativeFilePath;
@@ -100,18 +100,14 @@ public class FileModifyTool extends BaseTool {
 
     /**
      * 读取文件内容
+     *
      * @param relativeFilePath
      * @param appId
      * @return
      */
     private String readFileContent(String relativeFilePath, Long appId) {
         try {
-            Path path = Paths.get(relativeFilePath);
-            if (!path.isAbsolute()) {
-                String projectDirName = "vue_project_" + appId;
-                Path projectRoot = Paths.get(AppConstant.CODE_OUTPUT_ROOT_DIR, projectDirName);
-                path = projectRoot.resolve(relativeFilePath);
-            }
+            Path path = getPath(relativeFilePath, appId);
             if (!Files.exists(path) || !Files.isRegularFile(path)) {
                 return "错误：文件不存在或不是文件 - " + relativeFilePath;
             }
@@ -120,5 +116,22 @@ public class FileModifyTool extends BaseTool {
             log.error("读取文件内容失败: {}", relativeFilePath, e);
             return "";
         }
+    }
+
+    /**
+     * 获取文件路径
+     *
+     * @param relativeFilePath
+     * @param appId
+     * @return
+     */
+    private static Path getPath(String relativeFilePath, Long appId) {
+        Path path = Paths.get(relativeFilePath);
+        if (!path.isAbsolute()) {
+            String projectDirName = "vue_project_" + appId;
+            Path projectRoot = Paths.get(AppConstant.CODE_OUTPUT_ROOT_DIR, projectDirName);
+            path = projectRoot.resolve(relativeFilePath);
+        }
+        return path;
     }
 }
