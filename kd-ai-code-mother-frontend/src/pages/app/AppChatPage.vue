@@ -17,7 +17,7 @@
         <a-button-group>
           <a-button
             :type="viewMode === 'preview' ? 'primary' : 'default'"
-            :disabled="buttonsDisabled"
+            :disabled="isGenerating"
             @click="setViewMode('preview')"
           >
             <template #icon>
@@ -387,9 +387,6 @@ const lastScrollTop = ref(0)
 // 视图模式相关
 const viewMode = ref<'preview' | 'code'>('preview')
 
-// 按钮禁用状态
-const buttonsDisabled = ref(false)
-
 // 选中的文件
 const selectedFile = computed(() => {
   return codeFiles.value[selectedFileIndex.value] || null
@@ -603,7 +600,6 @@ const sendInitialMessage = async (prompt: string) => {
   // 开始生成 - 切换到代码模式并禁用按钮
   isGenerating.value = true
   viewMode.value = 'code'
-  buttonsDisabled.value = true
   await generateCode(prompt, aiMessageIndex)
 }
 
@@ -656,7 +652,6 @@ const sendMessage = async () => {
   // 开始生成 - 切换到代码模式并禁用按钮
   isGenerating.value = true
   viewMode.value = 'code'
-  buttonsDisabled.value = true
   await generateCode(message, aiMessageIndex)
 }
 
@@ -718,6 +713,9 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
       isGenerating.value = false
       eventSource?.close()
 
+      // 切换到预览页面
+      setViewMode('preview')
+
       // 延迟更新预览，确保后端已完成处理
       setTimeout(async () => {
         await fetchAppInfo()
@@ -733,6 +731,9 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
         streamCompleted = true
         isGenerating.value = false
         eventSource?.close()
+
+        // 切换到预览页面
+        setViewMode('preview')
 
         setTimeout(async () => {
           await fetchAppInfo()
@@ -755,8 +756,6 @@ const handleError = (error: unknown, aiMessageIndex: number) => {
   messages.value[aiMessageIndex]!.loading = false
   message.error('生成失败，请重试')
   isGenerating.value = false
-  // 恢复按钮状态
-  buttonsDisabled.value = false
 }
 
 // 更新预览
