@@ -36,7 +36,8 @@ create table app
     codeGenType  varchar(64)                        null comment '代码生成类型（枚举）',
     deployKey    varchar(64)                        null comment '部署标识',
     deployedTime datetime                           null comment '部署时间',
-    priority     int      default 0                 not null comment '优先级',
+    chatStatus   varchar(32)  default 'idle'        null comment '对话状态（idle-空闲，generating-生成中）',
+    priority     int          default 0             not null comment '优先级',
     userId       bigint                             not null comment '创建用户id',
     editTime     datetime default CURRENT_TIMESTAMP not null comment '编辑时间',
     createTime   datetime default CURRENT_TIMESTAMP not null comment '创建时间',
@@ -65,3 +66,11 @@ create table chat_history
     INDEX idx_createTime (createTime),             -- 提升基于时间的查询性能
     INDEX idx_appId_createTime (appId, createTime) -- 游标查询核心索引
 ) comment '对话历史' collate = utf8mb4_unicode_ci;
+
+-- 升级脚本 2025-11-30
+-- ALTER TABLE chat_history MODIFY COLUMN messageType varchar(32) NOT NULL COMMENT 'user/ai/tool' AFTER message;
+-- ALTER TABLE chat_history ADD COLUMN toolCallId varchar(128) null comment '工具调用ID' AFTER messageType;
+-- ALTER TABLE chat_history ADD COLUMN toolName varchar(128) null comment '工具名称' AFTER toolCallId;
+
+-- 升级脚本 2025-12-02：如果 app 表已存在，但没有 chatStatus 字段，执行以下语句：
+-- ALTER TABLE app ADD COLUMN chatStatus varchar(32) default 'idle' null comment '对话状态（idle-空闲，generating-生成中）' AFTER deployedTime;

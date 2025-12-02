@@ -18,6 +18,7 @@ import com.kd.aicodemother.model.dto.app.AppAddRequest;
 import com.kd.aicodemother.model.dto.app.AppQueryRequest;
 import com.kd.aicodemother.model.entity.App;
 import com.kd.aicodemother.model.entity.User;
+import com.kd.aicodemother.model.enums.AppChatStatusEnum;
 import com.kd.aicodemother.model.enums.ChatHistoryMessageTypeEnum;
 import com.kd.aicodemother.model.enums.CodeGenTypeEnum;
 import com.kd.aicodemother.model.vo.AppVO;
@@ -204,9 +205,14 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App>  implements AppS
         }
         // 5. 通过校验后，添加用户消息到对话历史
         chatHistoryService.addChatMessage(appId, message, ChatHistoryMessageTypeEnum.USER.getValue(), loginUser.getId());
-        // 6. 调用 AI 生成代码
+        // 6. 更新应用状态为生成中
+        App updateApp = new App();
+        updateApp.setId(appId);
+        updateApp.setChatStatus(AppChatStatusEnum.GENERATING.getValue());
+        this.updateById(updateApp);
+        // 7. 调用 AI 生成代码
         Flux<String> codeStream = aiCodeGeneratorFacade.generateAndSaveCodeStream(message, codeGenTypeEnum, appId);
-        // 7. 收集 AI 响应内容并在完成后记录到对话历史
+        // 8. 收集 AI 响应内容并在完成后记录到对话历史
         return streamHandlerExecutor.doExecute(codeStream, chatHistoryService, appId, loginUser, codeGenTypeEnum);
     }
 

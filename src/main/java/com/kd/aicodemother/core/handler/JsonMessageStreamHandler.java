@@ -8,8 +8,12 @@ import com.kd.aicodemother.ai.tools.BaseTool;
 import com.kd.aicodemother.ai.tools.ToolManager;
 import com.kd.aicodemother.constant.AppConstant;
 import com.kd.aicodemother.core.builder.VueProjectBuilder;
+import com.kd.aicodemother.manager.StreamCacheManager;
+import com.kd.aicodemother.model.entity.App;
 import com.kd.aicodemother.model.entity.User;
+import com.kd.aicodemother.model.enums.AppChatStatusEnum;
 import com.kd.aicodemother.model.enums.ChatHistoryMessageTypeEnum;
+import com.kd.aicodemother.service.AppService;
 import com.kd.aicodemother.service.ChatHistoryService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +38,12 @@ public class JsonMessageStreamHandler {
     @Resource
     private ToolManager toolManager;
 
+    @Resource
+    private StreamCacheManager streamCacheManager;
+
+    @Resource
+    private AppService appService;
+
     /**
      * 处理 TokenStream（VUE_PROJECT）
      * 解析 JSON 消息并重组为完整的响应格式
@@ -53,11 +63,16 @@ public class JsonMessageStreamHandler {
         // 收集工具执行信息，用于保存到数据库
         Map<String, ToolExecutedMessage> toolExecutedMessageMap = new HashMap<>();
         return originFlux
-                .map(chunk -> {
+                .mapNotNull(chunk -> {
                     // 解析每个 JSON 消息块
-                    return handleJsonMessageChunk(
+                    String out = handleJsonMessageChunk(
                             chunk, chatHistoryStringBuilder, toolRequestMessageMap, toolExecutedMessageMap
                     );
+                    // 将非空内容写入 Redis 流缓存
+                    if (StrUtil.isNotEmpty(out)) {
+                        streamCacheManager.appendChunk(appId, out);
+                    }
+                    return out;
                 })
                 .filter(StrUtil::isNotEmpty) // 过滤空字串
                 .doOnComplete(() -> {
@@ -87,6 +102,15 @@ public class JsonMessageStreamHandler {
                         }
                     }
 
+                    // 设置流状态为完成
+                    streamCacheManager.setStatus(appId, "completed");
+
+                    // 更新应用对话状态为空闲
+                    App updateApp = new App();
+                    updateApp.setId(appId);
+                    updateApp.setChatStatus(AppChatStatusEnum.IDLE.getValue());
+                    appService.updateById(updateApp);
+
                     // 异步构建 Vue 项目
                     String projectPath = AppConstant.CODE_OUTPUT_ROOT_DIR + "/vue_project_" + appId;
                     vueProjectBuilder.buildProjectAsync(projectPath);
@@ -96,6 +120,13 @@ public class JsonMessageStreamHandler {
                     String errorMessage = "AI回复失败: " + error.getMessage();
                     chatHistoryService.addChatMessage(
                             appId, errorMessage, ChatHistoryMessageTypeEnum.AI.getValue(), loginUser.getId());
+                    // 设置流状态为错误
+                    streamCacheManager.setStatus(appId, "error");
+                    // 更新应用对话状态为空闲
+                    App updateApp = new App();
+                    updateApp.setId(appId);
+                    updateApp.setChatStatus(AppChatStatusEnum.IDLE.getValue());
+                    appService.updateById(updateApp);
                 });
     }
 

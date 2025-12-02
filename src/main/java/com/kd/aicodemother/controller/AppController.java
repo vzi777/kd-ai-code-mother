@@ -13,6 +13,7 @@ import com.kd.aicodemother.exception.BusinessException;
 import com.kd.aicodemother.exception.ErrorCode;
 import com.kd.aicodemother.exception.ThrowUtils;
 import com.kd.aicodemother.manager.CosManager;
+import com.kd.aicodemother.manager.StreamCacheManager;
 import com.kd.aicodemother.model.dto.app.*;
 import com.kd.aicodemother.model.entity.App;
 import com.kd.aicodemother.model.entity.User;
@@ -29,12 +30,15 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.*;
+import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 
 import java.io.File;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 应用控制层
@@ -56,6 +60,9 @@ public class AppController {
 
     @Resource
     private ProjectDownloadService projectDownloadService;
+
+    @Resource
+    private StreamCacheManager streamCacheManager;
 
     /**
      * 应用聊天生成代码（流式 SSE）
@@ -79,6 +86,82 @@ public class AppController {
         return contentFlux
                 .map(chunk -> {
                     // 将内容包装成JSON对象
+                    Map<String, String> wrapper = Map.of("d", chunk);
+                    String jsonData = JSONUtil.toJsonStr(wrapper);
+                    return ServerSentEvent.<String>builder()
+                            .data(jsonData)
+                            .build();
+                });
+    }
+
+    /**
+     * 回放已生成的代码流（用于刷新后重新流式输出）
+     *
+     * @param appId   应用 ID
+     * @param request 请求对象
+     * @return 生成结果流
+     */
+    @GetMapping(value = "/chat/gen/code/replay", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<String>> replayGenCode(@RequestParam Long appId, HttpServletRequest request) {
+        // 参数校验
+        ThrowUtils.throwIf(appId == null || appId <= 0, ErrorCode.PARAMS_ERROR, "应用ID无效");
+        // 获取当前登录用户
+        User loginUser = userService.getLoginUser(request);
+        // 查询应用信息
+        App app = appService.getById(appId);
+        ThrowUtils.throwIf(app == null, ErrorCode.NOT_FOUND_ERROR, "应用不存在");
+        // 权限校验：只有应用创建者可以访问
+        if (!app.getUserId().equals(loginUser.getId())) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权限访问该应用");
+        }
+
+        // 检查 Redis 是否有缓存数据
+        long chunkCount = streamCacheManager.getChunkCount(appId);
+        String status = streamCacheManager.getStatus(appId);
+        
+        // 如果 Redis 中没有任何缓存数据，直接返回空流
+        if (chunkCount == 0 && StrUtil.isBlank(status)) {
+            return Flux.empty();
+        }
+
+        // 先推送已缓存的历史块
+        Flux<String> initialChunks = Flux.defer(() -> {
+            List<String> chunks = streamCacheManager.readChunks(appId, 0, -1);
+            return Flux.fromIterable(chunks != null ? chunks : List.of());
+        });
+
+        // 再轮询新增块，直到状态为 completed / error，或者超时
+        Flux<String> tailChunks = Flux.defer(() -> {
+            AtomicLong lastLen = new AtomicLong(streamCacheManager.getChunkCount(appId));
+            AtomicLong tickCount = new AtomicLong(0);
+            // 最多轮询 150 次（150 * 400ms = 60秒）
+            long maxTicks = 150;
+            
+            return Flux.interval(Duration.ofMillis(400))
+                    .takeWhile(tick -> {
+                        tickCount.incrementAndGet();
+                        // 超时保护：超过最大轮询次数则停止
+                        if (tickCount.get() > maxTicks) {
+                            return false;
+                        }
+                        // 检查状态，如果已完成或错误则停止
+                        String currentStatus = streamCacheManager.getStatus(appId);
+                        return !"completed".equals(currentStatus) && !"error".equals(currentStatus);
+                    })
+                    .flatMap(tick -> {
+                        long currentLen = streamCacheManager.getChunkCount(appId);
+                        if (lastLen.get() < currentLen) {
+                            List<String> newChunks = streamCacheManager.readChunks(appId, lastLen.get(), currentLen - 1);
+                            lastLen.set(currentLen);
+                            return Flux.fromIterable(newChunks != null ? newChunks : List.of());
+                        }
+                        return Flux.empty();
+                    });
+        });
+
+        // 合并历史和实时流，转换为 SSE 格式
+        return Flux.concat(initialChunks, tailChunks)
+                .map(chunk -> {
                     Map<String, String> wrapper = Map.of("d", chunk);
                     String jsonData = JSONUtil.toJsonStr(wrapper);
                     return ServerSentEvent.<String>builder()

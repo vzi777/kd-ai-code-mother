@@ -73,6 +73,12 @@ public class App implements Serializable {
     private LocalDateTime deployedTime;
 
     /**
+     * 对话状态（idle-空闲，generating-生成中）
+     */
+    @Column("chatStatus")
+    private String chatStatus;
+
+    /**
      * 优先级
      */
     private Integer priority;

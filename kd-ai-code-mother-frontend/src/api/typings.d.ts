@@ -42,6 +42,7 @@ declare namespace API {
     codeGenType?: string
     deployKey?: string
     deployedTime?: string
+    chatStatus?: string
     priority?: number
     userId?: number
     createTime?: string

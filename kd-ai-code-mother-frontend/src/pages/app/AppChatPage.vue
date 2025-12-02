@@ -546,25 +546,33 @@ const fetchAppInfo = async () => {
 
       // 先加载对话历史
       await loadChatHistory()
-      // 如果有至少2条对话记录，展示对应的网站
-      if (messages.value.length >= 2) {
-        updatePreview()
-      }
-      // 如果是第一次加载且有历史消息，自动滚动到底部
-      if (isFirstLoad.value && messages.value.length > 0) {
-        await nextTick()
-        scrollToBottom()
-        isFirstLoad.value = false
-      }
-      // 检查是否需要自动发送初始提示词
-      // 只有在是自己的应用且没有对话历史时才自动发送
-      if (
-        appInfo.value.initPrompt &&
-        isOwner.value &&
-        messages.value.length === 0 &&
-        historyLoaded.value
-      ) {
-        await sendInitialMessage(appInfo.value.initPrompt)
+      
+      // 检查是否有正在进行的对话（chatStatus === 'generating'）
+      if (appInfo.value.chatStatus === 'generating' && isOwner.value) {
+        // 有正在进行的对话，需要通过回放接口恢复流式输出
+        await replayStreamingCode()
+      } else {
+        // 没有正在进行的对话，正常展示
+        // 如果有至少2条对话记录，展示对应的网站
+        if (messages.value.length >= 2) {
+          updatePreview()
+        }
+        // 如果是第一次加载且有历史消息，自动滚动到底部
+        if (isFirstLoad.value && messages.value.length > 0) {
+          await nextTick()
+          scrollToBottom()
+          isFirstLoad.value = false
+        }
+        // 检查是否需要自动发送初始提示词
+        // 只有在是自己的应用且没有对话历史时才自动发送
+        if (
+          appInfo.value.initPrompt &&
+          isOwner.value &&
+          messages.value.length === 0 &&
+          historyLoaded.value
+        ) {
+          await sendInitialMessage(appInfo.value.initPrompt)
+        }
       }
     } else {
       message.error('获取应用信息失败')
@@ -756,6 +764,137 @@ const handleError = (error: unknown, aiMessageIndex: number) => {
   messages.value[aiMessageIndex]!.loading = false
   message.error('生成失败，请重试')
   isGenerating.value = false
+}
+
+// 回放流式代码生成（用于页面刷新后恢复流式输出）
+const replayStreamingCode = async () => {
+  // 确保有最后一条 AI 消息或添加新的占位符
+  let aiMessageIndex = messages.value.length - 1
+  
+  // 检查最后一条消息是否是 AI 消息
+  if (aiMessageIndex < 0 || messages.value[aiMessageIndex]?.type !== 'ai') {
+    // 没有 AI 消息，添加一个占位符
+    messages.value.push({
+      type: 'ai',
+      content: '',
+      loading: true,
+    })
+    aiMessageIndex = messages.value.length - 1
+  } else {
+    // 有 AI 消息，将其设置为加载状态
+    messages.value[aiMessageIndex]!.loading = true
+  }
+
+  // 开始生成 - 切换到代码模式并禁用按钮
+  isGenerating.value = true
+  viewMode.value = 'code'
+  
+  // 重新启用自动滚动
+  autoScrollEnabled.value = true
+  await nextTick()
+  scrollToBottom()
+
+  let eventSource: EventSource | null = null
+  let streamCompleted = false
+
+  try {
+    // 获取 axios 配置的 baseURL
+    const baseURL = request.defaults.baseURL || API_BASE_URL
+
+    // 构建回放接口 URL
+    const params = new URLSearchParams({
+      appId: appId.value || '',
+    })
+
+    const url = `${baseURL}/app/chat/gen/code/replay?${params}`
+
+    // 创建 EventSource 连接
+    eventSource = new EventSource(url, {
+      withCredentials: true,
+    })
+
+    // 获取当前已有的内容
+    let fullContent = messages.value[aiMessageIndex]?.content || ''
+
+    // 处理接收到的消息
+    eventSource.onmessage = function (event) {
+      if (streamCompleted) return
+
+      try {
+        // 解析JSON包装的数据
+        const parsed = JSON.parse(event.data)
+        const content = parsed.d
+
+        // 拼接内容
+        if (content !== undefined && content !== null) {
+          fullContent += content
+          messages.value[aiMessageIndex]!.content = fullContent
+          messages.value[aiMessageIndex]!.loading = false
+
+          // 解析生成的代码文件的内容
+          parseWriteFileContent(fullContent)
+
+          scrollToBottom()
+        }
+      } catch (error) {
+        console.error('解析回放消息失败:', error)
+        handleError(error, aiMessageIndex)
+      }
+    }
+
+    // 处理流结束
+    eventSource.addEventListener('done', function () {
+      if (streamCompleted) return
+
+      streamCompleted = true
+      isGenerating.value = false
+      eventSource?.close()
+
+      // 切换到预览页面
+      setViewMode('preview')
+
+      // 延迟更新预览，确保后端已完成处理
+      setTimeout(async () => {
+        await fetchAppInfo()
+        updatePreview()
+      }, 1000)
+    })
+
+    // 处理错误或连接关闭
+    eventSource.onerror = function () {
+      if (streamCompleted || !isGenerating.value) return
+      
+      // 检查是否是正常的连接关闭
+      if (eventSource?.readyState === EventSource.CONNECTING) {
+        streamCompleted = true
+        isGenerating.value = false
+        eventSource?.close()
+
+        // 切换到预览页面
+        setViewMode('preview')
+
+        setTimeout(async () => {
+          await fetchAppInfo()
+          updatePreview()
+        }, 1000)
+      } else {
+        // 如果是真正的错误，则显示错误信息
+        console.error('回放 SSE 连接错误')
+        messages.value[aiMessageIndex]!.loading = false
+        isGenerating.value = false
+        eventSource?.close()
+        
+        // 即使回放失败，也尝试展示已有内容
+        setViewMode('preview')
+        updatePreview()
+      }
+    }
+  } catch (error) {
+    console.error('创建回放 EventSource 失败：', error)
+    messages.value[aiMessageIndex]!.loading = false
+    isGenerating.value = false
+    message.error('恢复流式输出失败')
+  }
 }
 
 // 更新预览
