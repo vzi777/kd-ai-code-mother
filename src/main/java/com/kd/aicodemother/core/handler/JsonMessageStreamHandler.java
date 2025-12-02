@@ -18,9 +18,11 @@ import com.kd.aicodemother.service.ChatHistoryService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * JSON 消息流处理器
@@ -41,20 +43,26 @@ public class JsonMessageStreamHandler {
     @Resource
     private StreamCacheManager streamCacheManager;
 
-    @Resource
-    private AppService appService;
+    /**
+     * 存储后端保底订阅，用于确保核心逻辑持续执行
+     * key: appId, value: 订阅的 Disposable
+     */
+    private final Map<Long, Disposable> backendSubscriptions = new ConcurrentHashMap<>();
 
     /**
      * 处理 TokenStream（VUE_PROJECT）
      * 解析 JSON 消息并重组为完整的响应格式
+     * <p>
+     * 核心设计：使用 share() 创建热流，后端独立订阅保证核心逻辑不受前端连接影响
      *
      * @param originFlux         原始流
+     * @param appService         应用服务
      * @param chatHistoryService 聊天历史服务
      * @param appId              应用ID
      * @param loginUser          登录用户
-     * @return 处理后的流
+     * @return 处理后的流（供前端订阅）
      */
-    public Flux<String> handle(Flux<String> originFlux, ChatHistoryService chatHistoryService,
+    public Flux<String> handle(Flux<String> originFlux, AppService appService, ChatHistoryService chatHistoryService,
                                long appId, User loginUser) {
         // 收集数据用于生成后端记忆格式
         StringBuilder chatHistoryStringBuilder = new StringBuilder();
@@ -62,7 +70,10 @@ public class JsonMessageStreamHandler {
         Map<String, ToolRequestMessage> toolRequestMessageMap = new HashMap<>();
         // 收集工具执行信息，用于保存到数据库
         Map<String, ToolExecutedMessage> toolExecutedMessageMap = new HashMap<>();
-        return originFlux
+
+        // 创建核心处理流并使用 share() 转换为热流
+        // share() 确保多个订阅者共享同一个上游流，且上游流只执行一次
+        Flux<String> sharedFlux = originFlux
                 .mapNotNull(chunk -> {
                     // 解析每个 JSON 消息块
                     String out = handleJsonMessageChunk(
@@ -104,16 +115,15 @@ public class JsonMessageStreamHandler {
 
                     // 设置流状态为完成
                     streamCacheManager.setStatus(appId, "completed");
-
-                    // 更新应用对话状态为空闲
-                    App updateApp = new App();
-                    updateApp.setId(appId);
-                    updateApp.setChatStatus(AppChatStatusEnum.IDLE.getValue());
-                    appService.updateById(updateApp);
+                    // 流式对话输出结束，清空 redis 内的消息缓存
+                    streamCacheManager.clearCache(appId);
 
                     // 异步构建 Vue 项目
                     String projectPath = AppConstant.CODE_OUTPUT_ROOT_DIR + "/vue_project_" + appId;
                     vueProjectBuilder.buildProjectAsync(projectPath);
+                })
+                .doOnCancel(() -> {
+                    log.warn("流式输出被中断取消了，appId：{}", appId);
                 })
                 .doOnError(error -> {
                     // 如果AI回复失败，也要记录错误消息
@@ -122,12 +132,43 @@ public class JsonMessageStreamHandler {
                             appId, errorMessage, ChatHistoryMessageTypeEnum.AI.getValue(), loginUser.getId());
                     // 设置流状态为错误
                     streamCacheManager.setStatus(appId, "error");
-                    // 更新应用对话状态为空闲
+                })
+                .doFinally(signalType -> {
+                    // 无论流如何结束，都需要重置应用对话状态
+                    log.info("核心流结束, appId: {}, signalType: {}", appId, signalType);
                     App updateApp = new App();
                     updateApp.setId(appId);
                     updateApp.setChatStatus(AppChatStatusEnum.IDLE.getValue());
                     appService.updateById(updateApp);
-                });
+                    // 清理后端订阅记录
+                    backendSubscriptions.remove(appId);
+                })
+                .share(); // 转换为热流，多个订阅者共享
+
+        // 后端保底订阅：确保核心逻辑持续执行，不受前端连接影响
+        Disposable backendSubscription = sharedFlux
+                .subscribe(
+                        chunk -> { /* 数据已在上游处理，这里不需要额外操作 */ },
+                        error -> log.error("后端保底订阅发生错误, appId: {}", appId, error),
+                        () -> log.info("后端保底订阅完成, appId: {}", appId)
+                );
+        backendSubscriptions.put(appId, backendSubscription);
+
+        // 返回共享流供前端订阅
+        return sharedFlux;
+    }
+
+    /**
+     * 取消指定应用的后端订阅（可选，用于主动停止生成）
+     *
+     * @param appId 应用ID
+     */
+    public void cancelBackendSubscription(long appId) {
+        Disposable subscription = backendSubscriptions.remove(appId);
+        if (subscription != null && !subscription.isDisposed()) {
+            subscription.dispose();
+            log.info("已取消后端订阅, appId: {}", appId);
+        }
     }
 
     /**

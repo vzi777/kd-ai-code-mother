@@ -17,6 +17,7 @@ import com.kd.aicodemother.manager.StreamCacheManager;
 import com.kd.aicodemother.model.dto.app.*;
 import com.kd.aicodemother.model.entity.App;
 import com.kd.aicodemother.model.entity.User;
+import com.kd.aicodemother.model.enums.AppChatStatusEnum;
 import com.kd.aicodemother.model.enums.CodeGenTypeEnum;
 import com.kd.aicodemother.model.vo.AppVO;
 import com.kd.aicodemother.service.AppService;
@@ -118,9 +119,16 @@ public class AppController {
         // 检查 Redis 是否有缓存数据
         long chunkCount = streamCacheManager.getChunkCount(appId);
         String status = streamCacheManager.getStatus(appId);
-        
-        // 如果 Redis 中没有任何缓存数据，直接返回空流
+
+        // 如果 Redis 中没有任何缓存数据，且应用状态为生成中，需要重置应用状态
         if (chunkCount == 0 && StrUtil.isBlank(status)) {
+            if (AppChatStatusEnum.GENERATING.getValue().equals(app.getChatStatus())) {
+                // 应用状态是生成中但没有缓存数据，说明之前的流已经失效，重置状态
+                App updateApp = new App();
+                updateApp.setId(appId);
+                updateApp.setChatStatus(AppChatStatusEnum.IDLE.getValue());
+                appService.updateById(updateApp);
+            }
             return Flux.empty();
         }
 

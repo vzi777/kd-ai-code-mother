@@ -1,5 +1,6 @@
 package com.kd.aicodemother.model.vo;
 
+import com.mybatisflex.annotation.Column;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -45,6 +46,12 @@ public class AppVO implements Serializable {
      * 部署时间
      */
     private LocalDateTime deployedTime;
+
+    /**
+     * 对话状态（idle-空闲，generating-生成中）
+     */
+    @Column("chatStatus")
+    private String chatStatus;
 
     /**
      * 优先级

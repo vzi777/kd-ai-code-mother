@@ -25,20 +25,18 @@ public class SimpleTextStreamHandler {
     @Resource
     private StreamCacheManager streamCacheManager;
 
-    @Resource
-    private AppService appService;
-
     /**
      * 处理传统流（HTML, MULTI_FILE）
      * 直接收集完整的文本响应
      *
      * @param originFlux         原始流
+     * @param appService         应用服务
      * @param chatHistoryService 聊天历史服务
      * @param appId              应用ID
      * @param loginUser          登录用户
      * @return 处理后的流
      */
-    public Flux<String> handle(Flux<String> originFlux, ChatHistoryService chatHistoryService,
+    public Flux<String> handle(Flux<String> originFlux, AppService appService, ChatHistoryService chatHistoryService,
                                long appId, User loginUser) {
         StringBuilder aiResponseBuilder = new StringBuilder();
         return originFlux

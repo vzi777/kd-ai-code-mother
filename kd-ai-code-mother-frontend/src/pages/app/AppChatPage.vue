@@ -527,7 +527,6 @@ const loadChatHistory = async (isLoadMore = false) => {
   }
 }
 
-
 // 获取应用信息
 const fetchAppInfo = async () => {
   const id = route.params.id as string
@@ -546,8 +545,8 @@ const fetchAppInfo = async () => {
 
       // 先加载对话历史
       await loadChatHistory()
-      
-      // 检查是否有正在进行的对话（chatStatus === 'generating'）
+
+      // 检查是否有正在进行的对话
       if (appInfo.value.chatStatus === 'generating' && isOwner.value) {
         // 有正在进行的对话，需要通过回放接口恢复流式输出
         await replayStreamingCode()
@@ -770,7 +769,7 @@ const handleError = (error: unknown, aiMessageIndex: number) => {
 const replayStreamingCode = async () => {
   // 确保有最后一条 AI 消息或添加新的占位符
   let aiMessageIndex = messages.value.length - 1
-  
+
   // 检查最后一条消息是否是 AI 消息
   if (aiMessageIndex < 0 || messages.value[aiMessageIndex]?.type !== 'ai') {
     // 没有 AI 消息，添加一个占位符
@@ -788,7 +787,7 @@ const replayStreamingCode = async () => {
   // 开始生成 - 切换到代码模式并禁用按钮
   isGenerating.value = true
   viewMode.value = 'code'
-  
+
   // 重新启用自动滚动
   autoScrollEnabled.value = true
   await nextTick()
@@ -863,7 +862,7 @@ const replayStreamingCode = async () => {
     // 处理错误或连接关闭
     eventSource.onerror = function () {
       if (streamCompleted || !isGenerating.value) return
-      
+
       // 检查是否是正常的连接关闭
       if (eventSource?.readyState === EventSource.CONNECTING) {
         streamCompleted = true
@@ -883,7 +882,7 @@ const replayStreamingCode = async () => {
         messages.value[aiMessageIndex]!.loading = false
         isGenerating.value = false
         eventSource?.close()
-        
+
         // 即使回放失败，也尝试展示已有内容
         setViewMode('preview')
         updatePreview()
@@ -1252,7 +1251,6 @@ onUnmounted(() => {
   gap: 8px;
   color: #666;
 }
-
 
 /* 输入区域 */
 .input-container {
