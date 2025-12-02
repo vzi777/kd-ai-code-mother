@@ -139,39 +139,17 @@
 
         <!-- 用户消息输入框 -->
         <div class="input-container">
-          <div class="input-wrapper">
-            <a-tooltip v-if="!isOwner" title="无法在别人的作品下对话哦~" placement="top">
-              <a-textarea
-                v-model:value="userInput"
-                :placeholder="getInputPlaceholder()"
-                :rows="4"
-                :maxlength="1000"
-                @keydown.enter.prevent="sendMessage"
-                :disabled="isGenerating || !isOwner"
-              />
-            </a-tooltip>
-            <a-textarea
-              v-else
-              v-model:value="userInput"
-              :placeholder="getInputPlaceholder()"
-              :rows="4"
-              :maxlength="1000"
-              @keydown.enter.prevent="sendMessage"
-              :disabled="isGenerating"
-            />
-            <div class="input-actions">
-              <a-button
-                type="primary"
-                @click="sendMessage"
-                :loading="isGenerating"
-                :disabled="!isOwner"
-              >
-                <template #icon>
-                  <SendOutlined />
-                </template>
-              </a-button>
-            </div>
-          </div>
+          <MessageInput
+            :placeholder="getInputPlaceholder()"
+            :rows="5"
+            :maxlength="1000"
+            :disabled="!isOwner"
+            :loading="isGenerating"
+            :show-tooltip="!isOwner"
+            tooltip-title="无法在别人的作品下对话哦~"
+            button-icon="send"
+            @submit="handleMessageSubmit"
+          />
         </div>
       </div>
       <!-- 右侧展示区域 -->
@@ -312,13 +290,13 @@ import request from '@/request'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
 import AppDetailModal from '@/components/AppDetailModal.vue'
 import DeploySuccessModal from '@/components/DeploySuccessModal.vue'
+import MessageInput from '@/components/MessageInput.vue'
 import aiAvatar from '@/assets/aiAvatar.png'
 import { API_BASE_URL, getStaticPreviewUrl } from '@/config/env'
 import { VisualEditor, type ElementInfo } from '@/utils/visualEditor'
 
 import {
   CloudUploadOutlined,
-  SendOutlined,
   ExportOutlined,
   InfoCircleOutlined,
   DownloadOutlined,
@@ -350,7 +328,6 @@ interface GeneratedFile {
 }
 
 const messages = ref<Message[]>([])
-const userInput = ref('')
 const isGenerating = ref(false)
 const messagesContainer = ref<HTMLElement>()
 
@@ -610,13 +587,13 @@ const sendInitialMessage = async (prompt: string) => {
   await generateCode(prompt, aiMessageIndex)
 }
 
-// 发送消息
-const sendMessage = async () => {
-  if (!userInput.value.trim() || isGenerating.value) {
+// 发送消息（由 MessageInput 组件触发）
+const handleMessageSubmit = async (content: string) => {
+  if (!content.trim() || isGenerating.value) {
     return
   }
 
-  let message = userInput.value.trim()
+  let messageContent = content.trim()
   // 如果有选中的元素，将元素信息添加到提示词中
   if (selectedElementInfo.value) {
     let elementContext = `\n\n选中元素信息：`
@@ -627,13 +604,13 @@ const sendMessage = async () => {
     if (selectedElementInfo.value.textContent) {
       elementContext += `\n- 当前内容: ${selectedElementInfo.value.textContent.substring(0, 100)}`
     }
-    message += elementContext
+    messageContent += elementContext
   }
-  userInput.value = ''
+
   // 添加用户消息（包含元素信息）
   messages.value.push({
     type: 'user',
-    content: message,
+    content: messageContent,
   })
 
   // 发送消息后，清除选中元素并退出编辑模式
@@ -659,7 +636,7 @@ const sendMessage = async () => {
   // 开始生成 - 切换到代码模式并禁用按钮
   isGenerating.value = true
   viewMode.value = 'code'
-  await generateCode(message, aiMessageIndex)
+  await generateCode(messageContent, aiMessageIndex)
 }
 
 // 生成代码 - 使用 EventSource 处理流式响应

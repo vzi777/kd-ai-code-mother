@@ -2,11 +2,11 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { ArrowUpOutlined } from '@ant-design/icons-vue'
 import { useLoginUserStore } from '@/stores/loginUser'
 import { addApp, listMyAppVoByPage, listGoodAppVoByPage } from '@/api/appController'
 import { getDeployUrl } from '@/config/env'
 import AppCard from '@/components/AppCard.vue'
+import MessageInput from '@/components/MessageInput.vue'
 
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
@@ -39,8 +39,8 @@ const setPrompt = (prompt: string) => {
 // 优化提示词功能已移除
 
 // 创建应用
-const createApp = async () => {
-  if (!userPrompt.value.trim()) {
+const createApp = async (content: string) => {
+  if (!content.trim()) {
     message.warning('请输入应用描述')
     return
   }
@@ -54,7 +54,7 @@ const createApp = async () => {
   creating.value = true
   try {
     const res = await addApp({
-      initPrompt: userPrompt.value.trim(),
+      initPrompt: content.trim(),
     })
 
     if (res.data.code === 0 && res.data.data) {
@@ -168,20 +168,17 @@ onMounted(() => {
 
       <!-- 用户提示词输入框 -->
       <div class="input-section">
-        <a-textarea
-          v-model:value="userPrompt"
+        <MessageInput
+          v-model="userPrompt"
           placeholder="帮我创建个人博客网站"
-          :rows="4"
+          :min-rows="4"
           :maxlength="1000"
+          :loading="creating"
+          button-size="large"
+          button-icon="arrow"
           class="prompt-input"
+          @submit="createApp"
         />
-        <div class="input-actions">
-          <a-button type="primary" size="large" @click="createApp" :loading="creating">
-            <template #icon>
-              <ArrowUpOutlined />
-            </template>
-          </a-button>
-        </div>
       </div>
 
       <!-- 快捷按钮 -->
@@ -448,31 +445,6 @@ onMounted(() => {
   position: relative;
   margin: 0 auto 24px;
   max-width: 800px;
-}
-
-.prompt-input {
-  border-radius: 16px;
-  border: none;
-  font-size: 16px;
-  padding: 20px 60px 20px 20px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
-}
-
-.prompt-input:focus {
-  background: rgba(255, 255, 255, 1);
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.3);
-  transform: translateY(-2px);
-}
-
-.input-actions {
-  position: absolute;
-  bottom: 12px;
-  right: 12px;
-  display: flex;
-  gap: 8px;
-  align-items: center;
 }
 
 /* 快捷按钮 */
