@@ -221,6 +221,7 @@ const handleKeydown = (event: KeyboardEvent) => {
           :autosize="{ minRows: minRows }"
           :maxlength="maxlength"
           :disabled="disabled || loading"
+          :bordered="false"
           @keydown="handleKeydown"
         />
       </a-tooltip>
@@ -231,6 +232,7 @@ const handleKeydown = (event: KeyboardEvent) => {
         :autosize="{ minRows: minRows }"
         :maxlength="maxlength"
         :disabled="disabled || loading"
+        :bordered="false"
         @keydown="handleKeydown"
       />
 
@@ -256,6 +258,7 @@ const handleKeydown = (event: KeyboardEvent) => {
         <div class="input-actions-right">
           <a-button
             type="primary"
+            shape="circle"
             :size="buttonSize"
             :loading="loading"
             :disabled="disabled || !canSubmit"
@@ -276,18 +279,9 @@ const handleKeydown = (event: KeyboardEvent) => {
 .message-input-container {
   position: relative;
   border-radius: 25px;
-  border: none;
   font-size: 16px;
   padding: 10px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
-}
-
-.message-input-container:hover {
-  background: rgba(255, 255, 255, 1);
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.3);
-  transform: translateY(-1px);
+  background-color: rgb(245, 246, 246);
 }
 
 .input-wrapper {
@@ -297,11 +291,6 @@ const handleKeydown = (event: KeyboardEvent) => {
 .input-wrapper :deep(.ant-input) {
   border: none;
   font-size: 16px;
-}
-
-.input-wrapper :deep(.ant-input:focus) {
-  border: none;
-  box-shadow: none;
 }
 
 .file-preview {
@@ -332,17 +321,11 @@ const handleKeydown = (event: KeyboardEvent) => {
 }
 
 .buttons {
-  height: 55px;
-  padding: 10px 10px;
+  height: 32px;
+  padding: 8px 0 8px 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-}
-
-.input-actions-left {
-}
-
-.input-actions-right {
 }
 
 .upload-btn {

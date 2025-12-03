@@ -447,6 +447,23 @@ onMounted(() => {
   max-width: 800px;
 }
 
+.message-input-container {
+  position: relative;
+  border-radius: 25px;
+  border: none;
+  font-size: 16px;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+.message-input-container:hover {
+  background: rgba(255, 255, 255, 1);
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.3);
+  transform: translateY(-1px);
+}
+
 /* 快捷按钮 */
 .quick-actions {
   display: flex;

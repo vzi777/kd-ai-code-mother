@@ -3,7 +3,7 @@
     <!-- 顶部栏 -->
     <div class="header-bar">
       <div class="header-left">
-        <a-button type="link" @click="goBack">
+        <a-button @click="goBack">
           <template #icon>
             <ArrowLeftOutlined />
           </template>
@@ -140,14 +140,15 @@
         <!-- 用户消息输入框 -->
         <div class="input-container">
           <MessageInput
+            v-model="userInput"
             :placeholder="getInputPlaceholder()"
-            :rows="5"
+            :min-rows="3"
             :maxlength="1000"
             :disabled="!isOwner"
             :loading="isGenerating"
             :show-tooltip="!isOwner"
             tooltip-title="无法在别人的作品下对话哦~"
-            button-icon="send"
+            button-icon="arrow"
             @submit="handleMessageSubmit"
           />
         </div>
@@ -327,6 +328,7 @@ interface GeneratedFile {
   content: string
 }
 
+const userInput = ref('')
 const messages = ref<Message[]>([])
 const isGenerating = ref(false)
 const messagesContainer = ref<HTMLElement>()
@@ -1231,7 +1233,7 @@ onUnmounted(() => {
 
 /* 输入区域 */
 .input-container {
-  padding: 16px;
+  padding: 8px 8px 4px 8px;
   background: white;
 }
 
