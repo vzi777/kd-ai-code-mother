@@ -20,6 +20,8 @@ import com.kd.aicodemother.model.entity.User;
 import com.kd.aicodemother.model.enums.AppChatStatusEnum;
 import com.kd.aicodemother.model.enums.CodeGenTypeEnum;
 import com.kd.aicodemother.model.vo.AppVO;
+import com.kd.aicodemother.ratelimiter.annotation.RateLimit;
+import com.kd.aicodemother.ratelimiter.enums.RateLimitType;
 import com.kd.aicodemother.service.AppService;
 import com.kd.aicodemother.service.ProjectDownloadService;
 import com.kd.aicodemother.service.UserService;
@@ -38,6 +40,7 @@ import reactor.core.publisher.Flux;
 import java.io.File;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -75,6 +78,7 @@ public class AppController {
      * @return 生成结果流
      */
     @GetMapping(value = "/chat/gen/code", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @RateLimit(limitType = RateLimitType.USER, rate = 5, rateInterval = 60, message = "AI 对话请求过于频繁，请稍后再试")
     public Flux<ServerSentEvent<String>> chatToGenCode(@RequestParam Long appId, @RequestParam String message,
                                                        HttpServletRequest request) {
         // 参数校验
@@ -143,7 +147,7 @@ public class AppController {
         Flux<String> tailChunks = Flux.defer(() -> {
             AtomicLong lastLen = new AtomicLong(streamCacheManager.getChunkCount(appId));
             AtomicLong tickCount = new AtomicLong(0);
-            // 最多轮询 150 次（150 * 400ms = 60秒）
+            // 最多轮询 1500 次（1500 * 400ms = 10分钟）
             long maxTicks = 150;
             
             return Flux.interval(Duration.ofMillis(400))

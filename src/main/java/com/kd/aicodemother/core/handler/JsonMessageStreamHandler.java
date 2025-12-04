@@ -6,8 +6,6 @@ import cn.hutool.json.JSONUtil;
 import com.kd.aicodemother.ai.model.message.*;
 import com.kd.aicodemother.ai.tools.BaseTool;
 import com.kd.aicodemother.ai.tools.ToolManager;
-import com.kd.aicodemother.constant.AppConstant;
-import com.kd.aicodemother.core.builder.VueProjectBuilder;
 import com.kd.aicodemother.manager.StreamCacheManager;
 import com.kd.aicodemother.model.entity.App;
 import com.kd.aicodemother.model.entity.User;
@@ -21,7 +19,8 @@ import org.springframework.stereotype.Component;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -33,9 +32,6 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @Component
 public class JsonMessageStreamHandler {
-
-    @Resource
-    private VueProjectBuilder vueProjectBuilder;
 
     @Resource
     private ToolManager toolManager;
@@ -117,10 +113,6 @@ public class JsonMessageStreamHandler {
                     streamCacheManager.setStatus(appId, "completed");
                     // 流式对话输出结束，清空 redis 内的消息缓存
                     streamCacheManager.clearCache(appId);
-
-                    // 异步构建 Vue 项目
-                    String projectPath = AppConstant.CODE_OUTPUT_ROOT_DIR + "/vue_project_" + appId;
-                    vueProjectBuilder.buildProjectAsync(projectPath);
                 })
                 .doOnCancel(() -> {
                     log.warn("流式输出被中断取消了，appId：{}", appId);
