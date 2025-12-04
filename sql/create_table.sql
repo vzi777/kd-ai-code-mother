@@ -53,7 +53,7 @@ create table app
 create table chat_history
 (
     id          bigint auto_increment comment 'id' primary key,
-    message     text                               not null comment '消息',
+    message     longtext                               not null comment '消息',
     messageType varchar(32)                        not null comment 'user/ai/tool',
     toolCallId  varchar(128)                       null comment '工具调用ID',
     toolName    varchar(128)                       null comment '工具名称',
