@@ -719,8 +719,8 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
 
         // 显示具体的错误信息
         const errorMessage = errorData.message || '生成过程中出现错误'
-        messages.value[aiMessageIndex].content = `❌ ${errorMessage}`
-        messages.value[aiMessageIndex].loading = false
+        messages.value[aiMessageIndex]!.content = `❌ ${errorMessage}`
+        messages.value[aiMessageIndex]!.loading = false
         message.error(errorMessage)
 
         streamCompleted = true
@@ -1276,7 +1276,7 @@ onUnmounted(() => {
 
 /* 右侧预览区域 */
 .preview-section {
-  flex: 2;
+  flex: 2.5;
   display: flex;
   flex-direction: column;
   background: white;
