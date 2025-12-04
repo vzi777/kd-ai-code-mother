@@ -3,6 +3,8 @@ package com.kd.aicodemother.ai;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.kd.aicodemother.ai.chatmemory.CustomRedisChatMemoryStore;
+import com.kd.aicodemother.ai.guardrail.PromptSafetyInputGuardrail;
+import com.kd.aicodemother.ai.guardrail.RetryOutputGuardrail;
 import com.kd.aicodemother.ai.tools.*;
 import com.kd.aicodemother.exception.BusinessException;
 import com.kd.aicodemother.exception.ErrorCode;
@@ -103,7 +105,10 @@ public class AiCodeGeneratorServiceFactory {
                 yield AiServices.builder(AiCodeGeneratorService.class)
                         .streamingChatModel(reasoningStreamingChatModel)
                         .chatMemoryProvider(memoryId -> chatMemory)
+                        .inputGuardrails(new PromptSafetyInputGuardrail()) // 添加输入护轨
+                        .outputGuardrails(new RetryOutputGuardrail()) // 添加输出护轨
                         .tools(toolManager.getAllTools())
+                        .maxSequentialToolsInvocations(20) // 最多连续调用 20 次工具
                         .hallucinatedToolNameStrategy(toolExecutionRequest -> ToolExecutionResultMessage.from(
                                 toolExecutionRequest, "Error: there is no tool called " + toolExecutionRequest.name()
                         ))
@@ -117,6 +122,8 @@ public class AiCodeGeneratorServiceFactory {
                         .chatModel(chatModel)
                         .streamingChatModel(openAiStreamingChatModel)
                         .chatMemory(chatMemory)
+                        .inputGuardrails(new PromptSafetyInputGuardrail()) // 添加输入护轨
+                        .outputGuardrails(new RetryOutputGuardrail()) // 添加输出护轨
                         .build();
             }
             default -> throw new BusinessException(ErrorCode.SYSTEM_ERROR,
