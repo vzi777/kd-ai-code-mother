@@ -110,7 +110,7 @@ public class OpenAiStreamingResponseBuilder {
         }
 
         if (delta.toolCalls() != null) {
-//            System.out.println("OLOLO " + delta.toolCalls()); // TODO
+            System.out.println("工具调用流式输出：" + delta.toolCalls());
 
             for (ToolCall toolCall : delta.toolCalls()) {
 
