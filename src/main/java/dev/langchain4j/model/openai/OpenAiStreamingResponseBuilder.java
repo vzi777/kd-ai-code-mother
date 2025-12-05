@@ -10,6 +10,7 @@ import dev.langchain4j.model.openai.internal.completion.CompletionResponse;
 import dev.langchain4j.model.openai.internal.shared.Usage;
 import dev.langchain4j.model.output.FinishReason;
 import dev.langchain4j.model.output.TokenUsage;
+import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,7 @@ import static java.util.stream.Collectors.toList;
  * and there is no guarantee that this thread will be the same as the one that initiated the request,
  * in fact it almost certainly won't be.
  */
+@Slf4j
 @Internal
 public class OpenAiStreamingResponseBuilder {
 
@@ -110,7 +112,7 @@ public class OpenAiStreamingResponseBuilder {
         }
 
         if (delta.toolCalls() != null) {
-            System.out.println("工具调用流式输出：" + delta.toolCalls());
+            log.info("工具调用流式输出：{}", delta.toolCalls());
 
             for (ToolCall toolCall : delta.toolCalls()) {
 
