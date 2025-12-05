@@ -1,5 +1,6 @@
 package com.kd.aicodemother.core.builder;
 
+import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.RuntimeUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -105,7 +106,12 @@ public class VueProjectBuilder {
                     workingDir,
                     command.split("\\s+") // 命令分割为数组
             );
-            // 等待进程完成，设置超时
+            // 获取错误输出
+            String error = IoUtil.readUtf8(process.getErrorStream());
+            if (!error.isEmpty()) {
+                log.error("命令错误输出：{}", error);
+            }
+            // 等待进程完成
             boolean finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS);
             if (!finished) {
                 log.error("命令执行超时（{}秒），强制终止进程", timeoutSeconds);
@@ -121,7 +127,7 @@ public class VueProjectBuilder {
                 return false;
             }
         } catch (Exception e) {
-            log.error("执行命令失败: {}，错误信息: {}", command, e.getMessage());
+            log.error("执行命令失败: {}，错误信息: {}", command, e.getMessage(), e);
             return false;
         }
     }
