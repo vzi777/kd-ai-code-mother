@@ -50,3 +50,19 @@ langchain4j:
 
 ### AI 智能选择方案
 ![img6](https://pic.code-nav.cn/course_picture/1608440217629360130/5862Jm82YJYke6Qd.webp)
+
+
+### LangGraph工作流结构
+![img7](https://pic.code-nav.cn/course_picture/1608440217629360130/TXRVc36FSrQ6wZ4K.webp)
+
+
+
+# 资源网站
+1. 内容图片下载，Pexels：https://www.pexels.com/api/
+2. 插画图片下载，u你Draw：https://undraw.co/
+
+
+# todolist
+~~1. 用户管理增加修改功能~~
+2. 增加demo项目工程，AI 生成时基于预定义模板生成
+3. 增加历史版本功能
