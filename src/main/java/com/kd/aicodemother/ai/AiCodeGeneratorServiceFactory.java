@@ -4,8 +4,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.kd.aicodemother.ai.chatmemory.CustomRedisChatMemoryStore;
 import com.kd.aicodemother.ai.guardrail.PromptSafetyInputGuardrail;
-import com.kd.aicodemother.ai.guardrail.RetryOutputGuardrail;
-import com.kd.aicodemother.ai.tools.*;
+import com.kd.aicodemother.ai.tools.ToolManager;
 import com.kd.aicodemother.exception.BusinessException;
 import com.kd.aicodemother.exception.ErrorCode;
 import com.kd.aicodemother.model.enums.CodeGenTypeEnum;
@@ -106,7 +105,7 @@ public class AiCodeGeneratorServiceFactory {
                         .streamingChatModel(reasoningStreamingChatModel)
                         .chatMemoryProvider(memoryId -> chatMemory)
                         .inputGuardrails(new PromptSafetyInputGuardrail()) // 添加输入护轨
-                        .outputGuardrails(new RetryOutputGuardrail()) // 添加输出护轨
+//                        .outputGuardrails(new RetryOutputGuardrail()) // 添加输出护轨（会导致流式输出不及时，不要用）
                         .tools(toolManager.getAllTools())
                         .maxSequentialToolsInvocations(20) // 最多连续调用 20 次工具
                         .hallucinatedToolNameStrategy(toolExecutionRequest -> ToolExecutionResultMessage.from(
@@ -123,7 +122,7 @@ public class AiCodeGeneratorServiceFactory {
                         .streamingChatModel(openAiStreamingChatModel)
                         .chatMemory(chatMemory)
                         .inputGuardrails(new PromptSafetyInputGuardrail()) // 添加输入护轨
-                        .outputGuardrails(new RetryOutputGuardrail()) // 添加输出护轨
+//                        .outputGuardrails(new RetryOutputGuardrail()) // 添加输出护轨（会导致流式输出不及时，不要用）
                         .build();
             }
             default -> throw new BusinessException(ErrorCode.SYSTEM_ERROR,
