@@ -69,7 +69,7 @@
         </template>
         <template v-else-if="column.key === 'action'">
           <a-space>
-            <a-button type="primary" size="small" @click="editApp(record)"> 编辑</a-button>
+            <a-button type="primary" size="small" @click="editApp(record)">编辑</a-button>
             <a-button
               type="default"
               size="small"
