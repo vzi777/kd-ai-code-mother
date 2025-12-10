@@ -233,9 +233,10 @@
                   <!-- 右侧文件内容 -->
                   <div class="file-content-panel">
                     <div v-if="selectedFile" class="file-content">
-                      <MarkdownRenderer
+                      <CodeRenderer
                         v-if="selectedFile.content"
-                        :content="selectedFile.content"
+                        :code-content="selectedFile.content"
+                        :language="selectedFile.language"
                       />
                     </div>
                     <div v-else class="file-content-placeholder">
@@ -289,6 +290,7 @@ import { CodeGenTypeEnum, formatCodeGenType } from '@/utils/codeGenTypes'
 import request from '@/request'
 
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
+import CodeRenderer from '@/components/CodeRenderer.vue'
 import AppDetailModal from '@/components/AppDetailModal.vue'
 import DeploySuccessModal from '@/components/DeploySuccessModal.vue'
 import MessageInput from '@/components/MessageInput.vue'
@@ -325,6 +327,7 @@ interface Message {
 // 生成的代码文件
 interface GeneratedFile {
   fileName: string
+  language?: string
   content: string
 }
 
@@ -1074,14 +1077,15 @@ const parseWriteFileContent = (content: string): GeneratedFile | null => {
 
   // 查找 <kd-code> 标签内的 <kd-write> 内容
   const kdCodeRegex =
-    /<kd-code>[\s\S]*?<kd-write\s+file="([^"]+)">([\s\S]*?)<\/kd-write>[\s\S]*?<\/kd-code>/g
+    /<kd-code>[\s\S]*?<kd-write\s+file="([^"]+)">\n```(\w+)\n([\s\S]*?)\n```\n<\/kd-write>[\s\S]*?<\/kd-code>/g
 
   let match
   let lastFile: GeneratedFile | null = null
 
   while ((match = kdCodeRegex.exec(content)) !== null) {
     const fileName = match[1]
-    const fileContent = match[2]
+    const language = match[2]
+    const fileContent = match[3]
 
     if (fileName && fileContent) {
       // 检查是否已经存在相同的文件，如果存在则更新内容
@@ -1095,6 +1099,7 @@ const parseWriteFileContent = (content: string): GeneratedFile | null => {
       } else {
         const newFile: GeneratedFile = {
           fileName,
+          language,
           content: fileContent,
         }
         codeFiles.value.push(newFile)

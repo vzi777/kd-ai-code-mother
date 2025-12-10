@@ -218,7 +218,7 @@ const handleKeydown = (event: KeyboardEvent) => {
         <a-textarea
           v-model:value="inputValue"
           :placeholder="placeholder"
-          :autosize="{ minRows: minRows }"
+          :autoSize="{ minRows: minRows }"
           :maxlength="maxlength"
           :disabled="disabled || loading"
           :bordered="false"
@@ -229,7 +229,7 @@ const handleKeydown = (event: KeyboardEvent) => {
         v-else
         v-model:value="inputValue"
         :placeholder="placeholder"
-        :autosize="{ minRows: minRows }"
+        :autoSize="{ minRows: minRows }"
         :maxlength="maxlength"
         :disabled="disabled || loading"
         :bordered="false"
