@@ -1,5 +1,6 @@
 package com.kd.aicodemother.core;
 
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.kd.aicodemother.ai.AiCodeGeneratorService;
 import com.kd.aicodemother.ai.AiCodeGeneratorServiceFactory;
@@ -14,6 +15,8 @@ import com.kd.aicodemother.core.parser.CodeParserExecutor;
 import com.kd.aicodemother.core.saver.CodeFileSaverExecutor;
 import com.kd.aicodemother.exception.BusinessException;
 import com.kd.aicodemother.exception.ErrorCode;
+import com.kd.aicodemother.exception.ThrowUtils;
+import com.kd.aicodemother.manager.VueProjectTemplateManager;
 import com.kd.aicodemother.model.enums.CodeGenTypeEnum;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.service.TokenStream;
@@ -39,6 +42,9 @@ public class AiCodeGeneratorFacade {
 
     @Resource
     private VueProjectBuilder vueProjectBuilder;
+
+    @Resource
+    private VueProjectTemplateManager vueProjectTemplateManager;
 
     /**
      * 统一入口：根据类型生成并保存代码
@@ -99,7 +105,18 @@ public class AiCodeGeneratorFacade {
                 yield processCodeStream(codeStream, codeGenTypeEnum, appId);
             }
             case VUE_PROJECT -> {
-                TokenStream tokenStream = aiCodeGeneratorService.generateVueProjectCodeStream(appId, userMessage);
+                // 获取 Vue 工程项目模板代码，并注入到系统提示词中
+                String vueProjectTemplateCode = vueProjectTemplateManager.getVueProjectTemplateCode();
+                // 将预定义的 Vue 工程项目模板代码直接复制到新项目目录，并让 AI 基于此项目修改
+                String projectPath = vueProjectTemplateManager.copyTemplateCode(appId);
+                String templateCodeDesc = String.format("""
+                        %s
+                        ### 项目模板说明：
+                        我已将 Vue 工程项目模板代码复制到新项目，目录：%s。请直接基于新项目已有模板代码进行改动，不必完全重新生成所有文件。
+                        """, vueProjectTemplateCode, projectPath);
+                TokenStream tokenStream = aiCodeGeneratorService.generateVueProjectCodeStream(
+                        appId, templateCodeDesc, userMessage
+                );
                 yield processTokenStream(tokenStream, appId);
             }
             default -> {
