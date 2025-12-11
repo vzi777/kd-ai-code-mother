@@ -1,15 +1,20 @@
 package com.kd.aicodemother.ai.chatmemory;
 
 import dev.langchain4j.community.store.memory.chat.redis.RedisChatMemoryStoreException;
+import dev.langchain4j.community.store.memory.chat.redis.RedisOperations;
+import dev.langchain4j.community.store.memory.chat.redis.RedisOperationsFactory;
+import dev.langchain4j.community.store.memory.chat.redis.StoreType;
 import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.ChatMessageDeserializer;
 import dev.langchain4j.data.message.ChatMessageSerializer;
-import dev.langchain4j.internal.ValidationUtils;
 import dev.langchain4j.store.memory.chat.ChatMemoryStore;
-import redis.clients.jedis.JedisPooled;
+import redis.clients.jedis.DefaultJedisClientConfig;
+import redis.clients.jedis.HostAndPort;
+import redis.clients.jedis.JedisClientConfig;
+import redis.clients.jedis.UnifiedJedis;
 
-import java.util.ArrayList;
 import java.util.List;
+
+import static dev.langchain4j.internal.ValidationUtils.*;
 
 /**
  * 自定义 Redis 对话记忆存储（兼容 Redis <6.0 仅密码认证）
@@ -18,125 +23,254 @@ import java.util.List;
  */
 public class CustomRedisChatMemoryStore implements ChatMemoryStore {
 
-    private final JedisPooled client;
+    /**
+     * Redis client for database operations.
+     */
+    private final UnifiedJedis client;
+
+    /**
+     * Prefix to be added to all Redis keys.
+     */
     private final String keyPrefix;
+
+    /**
+     * Time-to-live value for Redis keys in seconds.
+     * Keys will automatically expire after this duration.
+     * A value of 0 or less means keys will not expire.
+     */
     private final Long ttl;
 
-    // 新增：支持仅密码认证的构造逻辑
+    /**
+     * Decide which data structure to use for storage and load
+     */
+    private final RedisOperations redisOperations;
+
+    /**
+     * Constructs a new Redis chat memory store with default prefix and TTL.
+     *
+     * @param host     Redis server hostname
+     * @param port     Redis server port
+     * @param user     Redis user (can be null for non-authenticated connections)
+     * @param password Redis password (required if user is provided)
+     */
     public CustomRedisChatMemoryStore(String host, Integer port, String user, String password) {
-        this(host, port, user, password, "", 0L);
+        this(host, port, user, password, "", 0L, StoreType.JSON);
     }
 
-    public CustomRedisChatMemoryStore(String host, Integer port, String user, String password, String prefix, Long ttl) {
-        String finalHost = ValidationUtils.ensureNotBlank(host, "host");
-        int finalPort = ValidationUtils.ensureNotNull(port, "port");
-
+    /**
+     * Constructs a new Redis chat memory store with custom prefix and TTL and StoreType.
+     *
+     * @param host      Redis server hostname
+     * @param port      Redis server port
+     * @param user      Redis user (can be null for non-authenticated connections)
+     * @param password  Redis password (required if user is provided)
+     * @param prefix    Prefix for Redis keys (for namespacing)
+     * @param ttl       Time-to-live value in seconds (≤0 means no expiration)
+     * @param storeType Decide which type of RedisOperations to use(default use JSON)
+     */
+    public CustomRedisChatMemoryStore(
+            String host, Integer port, String user, String password, String prefix, Long ttl, StoreType storeType) {
+        String finalHost = ensureNotBlank(host, "host");
+        int finalPort = ensureNotNull(port, "port");
         // 核心修改：区分「用户名+密码」和「仅密码」两种认证方式
         if (user != null && !user.trim().isEmpty()) {
-            // 有用户名：Redis 6.0+ ACL 认证（双参数）
-            String finalUser = ValidationUtils.ensureNotBlank(user, "user");
-            String finalPassword = ValidationUtils.ensureNotBlank(password, "password");
-            this.client = new JedisPooled(finalHost, finalPort, finalUser, finalPassword);
+            String finalUser = ensureNotBlank(user, "user");
+            String finalPassword = ensureNotBlank(password, "password");
+            JedisClientConfig jedisClientConfig = DefaultJedisClientConfig.builder()
+                    .user(finalUser)
+                    .password(finalPassword)
+                    .build();
+            this.client = new UnifiedJedis(new HostAndPort(finalHost, finalPort), jedisClientConfig);
         } else if (password != null && !password.trim().isEmpty()) {
             // 无用户名但有密码：Redis <6.0 仅密码认证（单参数）
-            String finalPassword = ValidationUtils.ensureNotBlank(password, "password");
-            // JedisPooled 支持 "host+port+null+password" 构造（null 表示忽略用户名）
-            this.client = new JedisPooled(finalHost, finalPort, null, finalPassword);
+            String finalPassword = ensureNotBlank(password, "password");
+            JedisClientConfig jedisClientConfig = DefaultJedisClientConfig.builder()
+                    .user(null)
+                    .password(finalPassword)
+                    .build();
+            this.client = new UnifiedJedis(new HostAndPort(finalHost, finalPort), jedisClientConfig);
         } else {
-            // 无认证
-            this.client = new JedisPooled(finalHost, finalPort);
+            this.client = new UnifiedJedis(new HostAndPort(finalHost, finalPort));
         }
-
-        this.keyPrefix = ValidationUtils.ensureNotNull(prefix, "prefix");
-        this.ttl = ValidationUtils.ensureNotNull(ttl, "ttl");
+        this.keyPrefix = ensureNotNull(prefix, "prefix");
+        this.ttl = ensureNotNull(ttl, "ttl");
+        this.redisOperations =
+                RedisOperationsFactory.createRedisOperations(ensureNotNull(storeType, "storeType"), client);
     }
 
+    /**
+     * Creates a new builder instance for constructing a CustomRedisChatMemoryStore.
+     *
+     * @return A new Builder instance
+     */
+    public static CustomRedisChatMemoryStore.Builder builder() {
+        return new CustomRedisChatMemoryStore.Builder();
+    }
+
+    /**
+     * Retrieves all chat messages associated with the given memory ID.
+     *
+     * @param memoryId The identifier for the memory to retrieve
+     * @return List of chat messages or an empty list if no messages found
+     */
     @Override
     public List<ChatMessage> getMessages(Object memoryId) {
-        String json = this.client.get(this.toRedisKey(memoryId));
-        return json == null ? new ArrayList<>() : ChatMessageDeserializer.messagesFromJson(json);
+        return redisOperations.getMessages(toRedisKey(memoryId));
     }
 
+    /**
+     * Updates the messages associated with the given memory ID.
+     * If TTL is set, the keys will automatically expire after the specified duration.
+     *
+     * @param memoryId The identifier for the memory to update
+     * @param messages The list of messages to store
+     * @throws RedisChatMemoryStoreException If the Redis operation fails
+     */
     @Override
     public void updateMessages(Object memoryId, List<ChatMessage> messages) {
-        String json = ChatMessageSerializer.messagesToJson(ValidationUtils.ensureNotEmpty(messages, "messages"));
-        String key = this.toRedisKey(memoryId);
-        String res;
-
-        if (this.ttl > 0L) {
-            res = this.client.setex(key, this.ttl, json);
-        } else {
-            res = this.client.set(key, json);
-        }
-
-        if (!"OK".equals(res)) {
-            throw new RedisChatMemoryStoreException("Set memory error, msg=" + res);
-        }
+        String json = ChatMessageSerializer.messagesToJson(ensureNotEmpty(messages, "messages"));
+        redisOperations.updateMessages(toRedisKey(memoryId), json, ttl);
     }
 
+    /**
+     * Deletes all messages associated with the given memory ID.
+     *
+     * @param memoryId The identifier for the memory to delete
+     */
     @Override
     public void deleteMessages(Object memoryId) {
-        this.client.del(this.toRedisKey(memoryId));
+        redisOperations.deleteMessages(toRedisKey(memoryId));
     }
 
+    /**
+     * Converts a memory ID object to a string representation.
+     *
+     * @param memoryId The memory ID to convert
+     * @return String representation of the memory ID
+     * @throws IllegalArgumentException If memoryId is null or empty
+     */
     private String toMemoryIdString(Object memoryId) {
-        if (memoryId == null || memoryId.toString().trim().isEmpty()) {
+        boolean isNullOrEmpty = memoryId == null || memoryId.toString().trim().isEmpty();
+        if (isNullOrEmpty) {
             throw new IllegalArgumentException("memoryId cannot be null or empty");
         }
         return memoryId.toString();
     }
 
+    /**
+     * Generates a Redis key for the given memory ID by applying the configured prefix.
+     *
+     * @param memoryId The memory ID to generate a key for
+     * @return The Redis key string
+     */
     private String toRedisKey(Object memoryId) {
-        return this.keyPrefix + this.toMemoryIdString(memoryId);
+        return keyPrefix + toMemoryIdString(memoryId);
     }
 
-    public static Builder builder() {
-        return new Builder();
-    }
-
+    /**
+     * Builder for creating CustomRedisChatMemoryStore instances with fluent API.
+     */
     public static class Builder {
+
         private String host;
         private Integer port;
-        private String user; // 可选：Redis 6.0+ 用
-        private String password; // 必填：Redis <6.0 用
+        private String user;
+        private String password;
         private Long ttl = 0L;
         private String prefix = "";
+        private StoreType storeType = StoreType.JSON;
 
-        public Builder() {
-        }
-
-        public Builder host(String host) {
+        /**
+         * Sets the Redis host.
+         *
+         * @param host The Redis server hostname or IP address
+         * @return This builder for method chaining
+         */
+        public CustomRedisChatMemoryStore.Builder host(String host) {
             this.host = host;
             return this;
         }
 
-        public Builder port(Integer port) {
+        /**
+         * Sets the Redis port.
+         *
+         * @param port The Redis server port
+         * @return This builder for method chaining
+         */
+        public CustomRedisChatMemoryStore.Builder port(Integer port) {
             this.port = port;
             return this;
         }
 
-        public Builder user(String user) {
+        /**
+         * Sets the Redis user for authentication.
+         *
+         * @param user The Redis username
+         * @return This builder for method chaining
+         */
+        public CustomRedisChatMemoryStore.Builder user(String user) {
             this.user = user;
             return this;
         }
 
-        public Builder password(String password) {
+        /**
+         * Sets the Redis password for authentication.
+         *
+         * @param password The Redis password
+         * @return This builder for method chaining
+         */
+        public CustomRedisChatMemoryStore.Builder password(String password) {
             this.password = password;
             return this;
         }
 
-        public Builder ttl(Long ttl) {
+        /**
+         * Sets the Time-To-Live (TTL) value for the Redis keys.
+         * This value determines how long the keys will persist in Redis before being automatically deleted.
+         *
+         * @param ttl The TTL value in seconds. A value of 0 or less means the keys will not expire.
+         * @return The Builder instance for method chaining.
+         */
+        public CustomRedisChatMemoryStore.Builder ttl(Long ttl) {
             this.ttl = ttl;
             return this;
         }
 
-        public Builder prefix(String prefix) {
+        /**
+         * Sets the prefix to be used for Redis keys.
+         * This prefix is prepended to all keys stored in Redis, allowing for better organization or namespacing.
+         * Usually would end with a colon. ex "chat:"
+         *
+         * @param prefix The prefix string to be added to Redis keys.
+         * @return The Builder instance for method chaining.
+         */
+        public CustomRedisChatMemoryStore.Builder prefix(String prefix) {
             this.prefix = prefix;
             return this;
         }
 
+        /**
+         * Sets the type of data you want to save.
+         * This parameter is used to configure the data structure in which the message is saved to redis, and the RedisJson type is used by default.
+         * It can also be set to the redis native String type.
+         *
+         * <p><b>NOTE: default to RedisJson</b></p>
+         *
+         * @param storeType The data structure used to save the data.
+         * @return The Builder instance for method chaining.
+         */
+        public CustomRedisChatMemoryStore.Builder storeType(StoreType storeType) {
+            this.storeType = storeType;
+            return this;
+        }
+
+        /**
+         * Builds a new CustomRedisChatMemoryStore instance with the configured parameters.
+         *
+         * @return A new CustomRedisChatMemoryStore instance
+         */
         public CustomRedisChatMemoryStore build() {
-            return new CustomRedisChatMemoryStore(this.host, this.port, this.user, this.password, this.prefix, this.ttl);
+            return new CustomRedisChatMemoryStore(host, port, user, password, prefix, ttl, storeType);
         }
     }
 }

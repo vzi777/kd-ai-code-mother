@@ -169,6 +169,8 @@ const fetchData = async () => {
   try {
     const res = await listAppVoByPageByAdmin({
       ...searchParams,
+      sortField: 'createTime',
+      sortOrder: 'desc',
     })
     if (res.data.data) {
       data.value = res.data.data.records ?? []

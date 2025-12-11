@@ -1,6 +1,7 @@
 package com.kd.aicodemother.config;
 
 import com.kd.aicodemother.ai.chatmemory.CustomRedisChatMemoryStore;
+import dev.langchain4j.community.store.memory.chat.redis.StoreType;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -31,6 +32,7 @@ public class RedisChatMemoryStoreConfig {
                 .port(port)
                 .password(password)
                 .ttl(ttl)
+                .storeType(StoreType.STRING)
                 .build();
     }
 }
