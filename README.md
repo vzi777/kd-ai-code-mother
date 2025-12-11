@@ -56,13 +56,22 @@ langchain4j:
 ![img7](https://pic.code-nav.cn/course_picture/1608440217629360130/TXRVc36FSrQ6wZ4K.webp)
 
 
-
 # 资源网站
 1. 内容图片下载，Pexels：https://www.pexels.com/api/
 2. 插画图片下载，u你Draw：https://undraw.co/
+
+
+# 接入 ARMS 系统监控
+项目启动命令增加：
+```shell
+-javaagent:D:/qiangdi/software/AliyunJavaAgent/aliyun-java-agent.jar
+-Darms.licenseKey=gn8ukeaklt@bad927da84b596e
+-Darms.appName=kd-ai-code-mother
+```
 
 
 # todolist
 ~~1. 用户管理增加修改功能~~
 ~~2. 增加demo项目工程，AI 生成时基于预定义模板生成~~
 3. 增加历史版本功能
+4. 增加管理自己的大模型 API_KEY 功能

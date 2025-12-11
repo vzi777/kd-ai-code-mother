@@ -24,6 +24,8 @@ import com.kd.aicodemother.model.enums.ChatHistoryMessageTypeEnum;
 import com.kd.aicodemother.model.enums.CodeGenTypeEnum;
 import com.kd.aicodemother.model.vo.AppVO;
 import com.kd.aicodemother.model.vo.UserVO;
+import com.kd.aicodemother.monitor.MonitorContext;
+import com.kd.aicodemother.monitor.MonitorContextHolder;
 import com.kd.aicodemother.service.AppService;
 import com.kd.aicodemother.service.ChatHistoryService;
 import com.kd.aicodemother.service.ScreenshotService;
@@ -216,10 +218,22 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App>  implements AppS
         updateApp.setId(appId);
         updateApp.setChatStatus(AppChatStatusEnum.GENERATING.getValue());
         this.updateById(updateApp);
+        // 7. 设置监控上下文
+        MonitorContextHolder.setContext(
+                MonitorContext.builder()
+                        .userId(loginUser.getId().toString())
+                        .appId(appId.toString())
+                        .build()
+        );
         // 7. 调用 AI 生成代码
         Flux<String> codeStream = aiCodeGeneratorFacade.generateAndSaveCodeStream(message, codeGenTypeEnum, appId);
         // 8. 收集 AI 响应内容并在完成后记录到对话历史
-        return streamHandlerExecutor.doExecute(codeStream, this, chatHistoryService, appId, loginUser, codeGenTypeEnum);
+        return streamHandlerExecutor
+                .doExecute(codeStream, this, chatHistoryService, appId, loginUser, codeGenTypeEnum)
+                .doFinally(signalType -> {
+                    // 流结束时清理（无论成功/失败/取消）
+                    MonitorContextHolder.clearContext();
+                });
     }
 
     @Override
